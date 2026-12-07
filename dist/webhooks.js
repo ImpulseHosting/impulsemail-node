@@ -1,0 +1,110 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+const DEFAULT_TOLERANCE_SECONDS = 300;
+const SIGNATURE_PREFIX = "sha256=";
+function toRawBuffer(rawBody) {
+    if (Buffer.isBuffer(rawBody)) {
+        return rawBody;
+    }
+    if (rawBody instanceof Uint8Array) {
+        return Buffer.from(rawBody.buffer, rawBody.byteOffset, rawBody.byteLength);
+    }
+    return Buffer.from(String(rawBody), "utf8");
+}
+function parseTimestamp(timestamp) {
+    if (typeof timestamp === "number") {
+        if (!Number.isFinite(timestamp) || timestamp <= 0) {
+            return null;
+        }
+        return Math.trunc(timestamp);
+    }
+    const trimmed = String(timestamp ?? "").trim();
+    if (!/^\d+$/.test(trimmed)) {
+        return null;
+    }
+    const parsed = Number.parseInt(trimmed, 10);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+/**
+ * Computes the `X-Impulse-Signature` header value (`sha256=<hex>`) matching the
+ * mail gateway's `webhook_signature()` function:
+ * `HMAC-SHA256(secret, "<timestamp>." + rawBody)`.
+ */
+export function signWebhook(rawBody, timestamp, secret) {
+    const ts = parseTimestamp(timestamp);
+    if (ts === null) {
+        throw new Error("Invalid webhook timestamp");
+    }
+    if (!secret) {
+        throw new Error("Webhook signing secret is required");
+    }
+    const bodyBuf = toRawBuffer(rawBody);
+    const prefixBuf = Buffer.from(`${ts}.`, "ascii");
+    const digest = createHmac("sha256", Buffer.from(secret, "utf8"))
+        .update(prefixBuf)
+        .update(bodyBuf)
+        .digest("hex");
+    return `${SIGNATURE_PREFIX}${digest}`;
+}
+/**
+ * Verifies a signed webhook delivery using constant-time comparison and a
+ * timestamp replay window check.
+ */
+export function verifyWebhook(rawBody, timestamp, signature, secret, toleranceSecondsOrOptions = DEFAULT_TOLERANCE_SECONDS) {
+    if (!secret || typeof signature !== "string" || !signature.startsWith(SIGNATURE_PREFIX)) {
+        return false;
+    }
+    const ts = parseTimestamp(timestamp);
+    if (ts === null) {
+        return false;
+    }
+    const opts = typeof toleranceSecondsOrOptions === "number"
+        ? { toleranceSeconds: toleranceSecondsOrOptions }
+        : (toleranceSecondsOrOptions ?? {});
+    const tolerance = opts.toleranceSeconds ?? DEFAULT_TOLERANCE_SECONDS;
+    if (tolerance < 0) {
+        return false;
+    }
+    if (tolerance > 0) {
+        const now = opts.nowSeconds ?? Math.floor(Date.now() / 1000);
+        if (Math.abs(now - ts) > tolerance) {
+            return false;
+        }
+    }
+    const expected = signWebhook(rawBody, ts, secret);
+    const expectedBuf = Buffer.from(expected, "utf8");
+    const actualBuf = Buffer.from(signature.trim(), "utf8");
+    if (expectedBuf.length !== actualBuf.length) {
+        return false;
+    }
+    return timingSafeEqual(expectedBuf, actualBuf);
+}
+/**
+ * Convenience wrapper that reads `X-Impulse-Timestamp` and `X-Impulse-Signature`
+ * case-insensitively from an HTTP headers map.
+ */
+export function verifyWebhookHeaders(rawBody, headers, secret, toleranceSecondsOrOptions = DEFAULT_TOLERANCE_SECONDS) {
+    let ts = "";
+    let sig = "";
+    for (const [k, v] of Object.entries(headers ?? {})) {
+        const lk = k.toLowerCase();
+        const val = Array.isArray(v) ? v[0] : v;
+        if (lk === "x-impulse-timestamp" && typeof val === "string") {
+            ts = val;
+        }
+        else if (lk === "x-impulse-signature" && typeof val === "string") {
+            sig = val;
+        }
+    }
+    return verifyWebhook(rawBody, ts, sig, secret, toleranceSecondsOrOptions);
+}
+export class WebhooksClient {
+    verify(rawBody, timestamp, signature, secret, toleranceSecondsOrOptions = DEFAULT_TOLERANCE_SECONDS) {
+        return verifyWebhook(rawBody, timestamp, signature, secret, toleranceSecondsOrOptions);
+    }
+    verifyHeaders(rawBody, headers, secret, toleranceSecondsOrOptions = DEFAULT_TOLERANCE_SECONDS) {
+        return verifyWebhookHeaders(rawBody, headers, secret, toleranceSecondsOrOptions);
+    }
+    sign(rawBody, timestamp, secret) {
+        return signWebhook(rawBody, timestamp, secret);
+    }
+}
