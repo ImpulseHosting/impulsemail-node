@@ -9,6 +9,8 @@ export interface ImpulseMailOptions {
   fetch?: typeof globalThis.fetch;
   /** Optional default headers merged into every request. */
   headers?: Record<string, string>;
+  /** Opt-in to allow non-HTTPS baseUrl for non-loopback hosts (default: false). */
+  allowInsecureHttp?: boolean;
 }
 
 export interface EmailTag {

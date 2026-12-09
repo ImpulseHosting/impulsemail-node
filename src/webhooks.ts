@@ -81,14 +81,12 @@ export function verifyWebhook(
       : (toleranceSecondsOrOptions ?? {});
 
   const tolerance = opts.toleranceSeconds ?? DEFAULT_TOLERANCE_SECONDS;
-  if (tolerance < 0) {
+  if (!Number.isFinite(tolerance) || tolerance <= 0) {
     return false;
   }
-  if (tolerance > 0) {
-    const now = opts.nowSeconds ?? Math.floor(Date.now() / 1000);
-    if (Math.abs(now - ts) > tolerance) {
-      return false;
-    }
+  const now = opts.nowSeconds ?? Math.floor(Date.now() / 1000);
+  if (Math.abs(now - ts) > tolerance) {
+    return false;
   }
 
   const expected = signWebhook(rawBody, ts, secret);

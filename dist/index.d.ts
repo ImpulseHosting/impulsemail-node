@@ -1,6 +1,6 @@
 import type { BatchSendResponse, CancelMessageResponse, DomainListResponse, ImpulseMailOptions, MessageResponse, ResendMessageResponse, ScheduledListResponse, SendEmailParams, SendEmailResponse, Template, TemplateDeleteResponse, TemplateListResponse, TemplateSaveParams } from "./types.js";
 import { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders } from "./webhooks.js";
-export * from "./types.js";
+export type * from "./types.js";
 export { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders };
 export declare class ImpulseMailError extends Error {
     readonly status: number;

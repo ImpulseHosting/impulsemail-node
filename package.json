@@ -1,6 +1,6 @@
 {
   "name": "@impulsemail/sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Official zero-dependency TypeScript/Node.js SDK for the ImpulseMail HTTP API and signed webhooks.",
   "type": "module",
   "main": "./dist/index.js",
@@ -23,7 +23,7 @@
   "homepage": "https://docs.impulsemail.io/developers/sdks",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ImpulseHosting/impulsemail-node.git"
+    "url": "git+https://github.com/ImpulseHosting/impulsemail-node.git"
   },
   "bugs": {
     "url": "https://github.com/ImpulseHosting/impulsemail-node/issues"

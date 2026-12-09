@@ -1,5 +1,4 @@
 import { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders } from "./webhooks.js";
-export * from "./types.js";
 export { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders };
 const DEFAULT_TIMEOUT_MS = 30_000;
 const SDK_USER_AGENT = "impulsemail-node/0.1.0";
@@ -24,10 +23,25 @@ export class ImpulseMailError extends Error {
         }
     }
 }
-function normalizeBaseUrl(rawUrl) {
+function normalizeBaseUrl(rawUrl, allowInsecureHttp = false) {
     let clean = rawUrl.trim().replace(/\/+$/, "");
     if (clean.endsWith("/v1")) {
         clean = clean.slice(0, -3).replace(/\/+$/, "");
+    }
+    let parsed;
+    try {
+        parsed = new URL(clean);
+    }
+    catch {
+        throw new Error(`Invalid baseUrl: ${clean}`);
+    }
+    const proto = parsed.protocol.toLowerCase();
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "::1";
+    if (proto !== "https:") {
+        if (!(proto === "http:" && (isLoopback || allowInsecureHttp))) {
+            throw new Error("baseUrl must use https:// (pass allowInsecureHttp: true only for local development)");
+        }
     }
     return clean;
 }
@@ -160,7 +174,7 @@ export class ImpulseMail {
             throw new Error("API key is required (pass apiKey or set IMPULSEMAIL_API_KEY)");
         }
         this.#apiKey = apiKey;
-        this.#baseUrl = normalizeBaseUrl(rawBaseUrl);
+        this.#baseUrl = normalizeBaseUrl(rawBaseUrl, Boolean(opts.allowInsecureHttp));
         this.#timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
         this.#fetchImpl = opts.fetch ?? globalThis.fetch;
         this.#defaultHeaders = { ...(opts.headers ?? {}) };
