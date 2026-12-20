@@ -21,7 +21,7 @@ export type * from "./types.js";
 export { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders };
 
 const DEFAULT_TIMEOUT_MS = 30_000;
-const SDK_USER_AGENT = "impulsemail-node/0.1.0";
+const SDK_USER_AGENT = "impulsemail-node/0.1.2";
 
 export class ImpulseMailError extends Error {
   readonly status: number;
@@ -280,7 +280,7 @@ export class ImpulseMail {
       ...(options.headers ?? {}),
     };
 
-    const init: RequestInit = { method, headers };
+    const init: RequestInit = { method, headers, redirect: "error" };
     if (options.body !== undefined) {
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(options.body);
@@ -294,8 +294,10 @@ export class ImpulseMail {
     init.signal = controller.signal;
 
     let response: Response;
+    let rawText: string;
     try {
       response = await this.#fetchImpl(url, init);
+      rawText = await response.text();
     } catch (err) {
       if (err instanceof Error && (err.name === "AbortError" || controller.signal.aborted)) {
         throw new ImpulseMailError(
@@ -321,7 +323,6 @@ export class ImpulseMail {
       respHeaders[key.toLowerCase()] = value;
     });
 
-    const rawText = await response.text();
     let parsed: unknown = null;
     if (rawText !== "") {
       try {

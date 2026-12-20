@@ -1,21 +1,34 @@
 # `@impulsemail/sdk` (Node.js / TypeScript)
 
-Zero-dependency TypeScript & ESM SDK for the ImpulseMail HTTP API and signed webhooks (Node.js 18+).
+Official **zero-dependency** TypeScript & ESM SDK for the [ImpulseMail](https://impulsemail.io) transactional email REST API (11 sending, scheduling, template, and domain endpoints) and HMAC-SHA256 signed webhooks (Node.js 18+, native `fetch`). Defaults to `https://api.impulsemail.io` (override with `baseUrl` for self-hosted white-label ImpulseMail servers).
+
+- **Website & Pricing:** [impulsemail.io](https://impulsemail.io) · [Compare vs. Postmark / SendGrid / Resend / Mailgun](https://impulsemail.io/compare)
+- **Framework Guides:** [Node.js & Nodemailer](https://impulsemail.io/integrations/nodejs) · [Next.js & Vercel](https://impulsemail.io/integrations/nextjs) · [Cloudflare Workers](https://impulsemail.io/integrations/cloudflare-workers)
+- **Free Deliverability Tools:** [DNS Grader](https://impulsemail.io/tools/dns-check) · [BIMI SVG Tiny PS Converter](https://impulsemail.io/tools/bimi-converter) · [DMARC XML Viewer](https://impulsemail.io/tools/dmarc-viewer) · [SMTP Bounce Decoder](https://impulsemail.io/tools/smtp-codes)
+- **Full Documentation:** [docs.impulsemail.io/developers/sdks](https://docs.impulsemail.io/developers/sdks)
+
+## Install
+
+```bash
+npm install @impulsemail/sdk
+```
 
 ## Quickstart
 
 ```ts
 import { ImpulseMail } from "@impulsemail/sdk";
 
+// Defaults to https://api.impulsemail.io automatically
 const mail = new ImpulseMail({
-  apiKey: process.env.IMPULSEMAIL_API_KEY,
-  baseUrl: process.env.IMPULSEMAIL_BASE_URL ?? "https://mail.example.com",
+  apiKey: process.env.IMPULSEMAIL_API_KEY!,
 });
 
 const sent = await mail.emails.send({
   from: "Acme <hello@example.com>",
-  to: "user@example.org",
+  to: "user@example.org", // or "delivered@sink.test" in CI (0 quota burn)
   subject: "Welcome aboard",
+  stream: "transactional",
+  list_unsubscribe: false,
   html: "<h1>Hello!</h1>",
   text: "Hello!",
   tags: { campaign: "onboarding", tier: "pro" },

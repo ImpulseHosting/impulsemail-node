@@ -47,10 +47,15 @@ export function signWebhook(rawBody, timestamp, secret) {
 }
 /**
  * Verifies a signed webhook delivery using constant-time comparison and a
- * timestamp replay window check.
+ * mandatory positive timestamp replay window check (default: 300 seconds;
+ * non-positive tolerance values fail closed and return false).
  */
 export function verifyWebhook(rawBody, timestamp, signature, secret, toleranceSecondsOrOptions = DEFAULT_TOLERANCE_SECONDS) {
-    if (!secret || typeof signature !== "string" || !signature.startsWith(SIGNATURE_PREFIX)) {
+    if (!secret || typeof signature !== "string") {
+        return false;
+    }
+    const trimmedSig = signature.trim();
+    if (!trimmedSig.startsWith(SIGNATURE_PREFIX)) {
         return false;
     }
     const ts = parseTimestamp(timestamp);
@@ -70,7 +75,7 @@ export function verifyWebhook(rawBody, timestamp, signature, secret, toleranceSe
     }
     const expected = signWebhook(rawBody, ts, secret);
     const expectedBuf = Buffer.from(expected, "utf8");
-    const actualBuf = Buffer.from(signature.trim(), "utf8");
+    const actualBuf = Buffer.from(trimmedSig, "utf8");
     if (expectedBuf.length !== actualBuf.length) {
         return false;
     }

@@ -409,8 +409,39 @@ describe("@impulsemail/sdk", () => {
       true,
     );
 
-    // Instance helper
+    // Instance helper & leading/trailing whitespace on signature header
     const client = new ImpulseMail("imk_test", baseUrl);
     assert.equal(client.webhooks.verify(rawBody, now, sig, secret, { toleranceSeconds: 300, nowSeconds: now }), true);
+    assert.equal(verifyWebhook(rawBody, now, `  ${sig}  `, secret, { toleranceSeconds: 300, nowSeconds: now }), true);
+    assert.equal(verifyWebhook(rawBody, now, sig, secret, { toleranceSeconds: 0, nowSeconds: now }), false);
+  });
+
+  it("refuses HTTP redirects and sends SDK v0.1.2 User-Agent", async () => {
+    let capturedInit = null;
+    const mockClient = new ImpulseMail({
+      apiKey: "imk_test",
+      baseUrl: "https://api.example.test",
+      fetch: async (_url, init) => {
+        capturedInit = init;
+        return new Response(JSON.stringify({ domains: [], total: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    });
+    await mockClient.domains.list();
+    assert.equal(capturedInit.redirect, "error");
+    assert.equal(capturedInit.headers["User-Agent"], "impulsemail-node/0.1.2");
+
+    const client = new ImpulseMail("imk_test", baseUrl);
+    nextResponse = {
+      status: 302,
+      headers: { Location: "https://attacker.example/steal" },
+      body: "",
+    };
+    await assert.rejects(
+      () => client.domains.list(),
+      (err) => err instanceof ImpulseMailError && err.code === "network_error",
+    );
   });
 });

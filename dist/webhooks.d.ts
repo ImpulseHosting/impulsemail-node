@@ -7,7 +7,8 @@ import type { WebhookVerifyOptions } from "./types.js";
 export declare function signWebhook(rawBody: string | Buffer | Uint8Array, timestamp: string | number, secret: string): string;
 /**
  * Verifies a signed webhook delivery using constant-time comparison and a
- * timestamp replay window check.
+ * mandatory positive timestamp replay window check (default: 300 seconds;
+ * non-positive tolerance values fail closed and return false).
  */
 export declare function verifyWebhook(rawBody: string | Buffer | Uint8Array, timestamp: string | number, signature: string, secret: string, toleranceSecondsOrOptions?: number | WebhookVerifyOptions): boolean;
 /**

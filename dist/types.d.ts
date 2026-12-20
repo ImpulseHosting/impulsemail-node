@@ -31,7 +31,7 @@ export interface SendEmailParams {
     to: string | string[];
     cc?: string | string[];
     bcc?: string | string[];
-    reply_to?: string;
+    reply_to?: string | string[];
     subject?: string;
     html?: string;
     text?: string;
@@ -46,11 +46,14 @@ export interface SendEmailParams {
     template_vars?: Record<string, unknown>;
     track_opens?: boolean;
     track_clicks?: boolean;
+    auto_submitted?: boolean;
     list_unsubscribe?: boolean | "off" | "mailto" | "oneclick";
     /** Sent via the Idempotency-Key HTTP header on single sends, or per-item in batch sends. */
     idempotency_key?: string;
 }
 export interface SendEmailResponse {
+    ok?: boolean;
+    id?: string;
     message_uid: string;
     accepted: number;
     suppressed: string[];
@@ -58,10 +61,14 @@ export interface SendEmailResponse {
     status?: string;
     send_at?: string;
     replayed?: boolean;
+    simulated?: boolean;
+    sink_outcomes?: Record<string, string>;
 }
 export interface BatchItemResult {
     index: number;
     status: number;
+    ok?: boolean;
+    id?: string;
     message_uid?: string;
     accepted?: number;
     suppressed?: string[];
@@ -69,6 +76,8 @@ export interface BatchItemResult {
     error?: string;
     detail?: string;
     replayed?: boolean;
+    simulated?: boolean;
+    sink_outcomes?: Record<string, string>;
 }
 export interface BatchSendResponse {
     results: BatchItemResult[];
@@ -150,7 +159,7 @@ export interface DomainListResponse {
     total?: number;
 }
 export interface WebhookVerifyOptions {
-    /** Allowed clock skew / replay window in seconds (default: 300). Set 0 to disable. */
+    /** Allowed clock skew / replay window in seconds (default: 300; must be > 0). */
     toleranceSeconds?: number;
     /** Current Unix timestamp in seconds (for deterministic testing). */
     nowSeconds?: number;
