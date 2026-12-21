@@ -126,6 +126,120 @@ describe("@impulsemail/sdk", () => {
             total: 1,
           });
         }
+        if (req.method === "POST" && req.url === "/v1/domains") {
+          return sendJson(201, { domain: parsedBody.domain, list_unsub_mode: parsedBody.list_unsub_mode ?? "off", verified: false });
+        }
+        if (req.method === "GET" && req.url === "/v1/domains/example.com") {
+          return sendJson(200, { domain: "example.com", status: "verified", verified: true });
+        }
+        if (req.method === "PATCH" && req.url === "/v1/domains/example.com") {
+          return sendJson(200, { domain: "example.com", ...parsedBody });
+        }
+        if (req.method === "DELETE" && req.url === "/v1/domains/example.com") {
+          return sendJson(200, { domain: "example.com", deleted: true });
+        }
+        if (req.method === "POST" && req.url === "/v1/domains/example.com/verify") {
+          return sendJson(200, { domain: "example.com", verified: true });
+        }
+        if (req.method === "GET" && req.url === "/v1/domains/example.com/audit") {
+          return sendJson(200, { domain: "example.com", audit: { score: 95 } });
+        }
+        if (req.method === "GET" && req.url === "/v1/domains/example.com/bimi") {
+          return sendJson(200, { domain: "example.com", enabled: true, svg_url: "https://example.com/logo.svg" });
+        }
+        if (req.method === "DELETE" && req.url === "/v1/domains/example.com/bimi") {
+          return sendJson(200, { domain: "example.com", deleted: true });
+        }
+        if (req.method === "GET" && req.url === "/v1/webhooks") {
+          return sendJson(200, { webhooks: [{ id: 7, url: "https://hooks.example.com/ev", events: ["delivered"] }], total: 1 });
+        }
+        if (req.method === "POST" && req.url === "/v1/webhooks") {
+          return sendJson(201, { id: 7, url: parsedBody.url, events: parsedBody.events ?? [], secret: "whsec_new" });
+        }
+        if (req.method === "GET" && req.url === "/v1/webhooks/7") {
+          return sendJson(200, { id: 7, url: "https://hooks.example.com/ev", events: ["delivered"] });
+        }
+        if (req.method === "PATCH" && req.url === "/v1/webhooks/7") {
+          return sendJson(200, { id: 7, ...parsedBody });
+        }
+        if (req.method === "DELETE" && req.url === "/v1/webhooks/7") {
+          return sendJson(200, { id: 7, deleted: true });
+        }
+        if (req.method === "POST" && req.url === "/v1/webhooks/7/test") {
+          return sendJson(200, { id: 7, delivered: true, status_code: 200 });
+        }
+        if (req.method === "GET" && req.url.startsWith("/v1/webhooks/7/deliveries")) {
+          return sendJson(200, { deliveries: [{ id: 91, webhook_id: 7, event_type: "delivered", status_code: 200, ok: true }], total: 1 });
+        }
+        if (req.method === "POST" && req.url === "/v1/webhooks/deliveries/91/replay") {
+          return sendJson(200, { ok: true, delivered: true, status_code: 200, delivery_id: 92 });
+        }
+        if (req.method === "POST" && req.url === "/v1/webhooks/7/replay-event") {
+          return sendJson(200, { ok: true, delivered: true, status_code: 200 });
+        }
+        if (req.method === "GET" && req.url.startsWith("/v1/events")) {
+          return sendJson(200, { events: [{ event_uid: "ev_1", type: "bounced" }], cursor: 0 });
+        }
+        if (req.method === "GET" && req.url.startsWith("/v1/suppressions")) {
+          return sendJson(200, { suppressions: [{ email: "bad@example.org", reason: "manual" }], total: 1 });
+        }
+        if (req.method === "POST" && req.url === "/v1/suppressions") {
+          return sendJson(201, { email: parsedBody.email, reason: parsedBody.reason, suppressed: true });
+        }
+        if (req.method === "DELETE" && req.url === "/v1/suppressions/bad%40example.org") {
+          return sendJson(200, { email: "bad@example.org", deleted: true });
+        }
+        if (req.method === "GET" && req.url.startsWith("/v1/dmarc/reports")) {
+          return sendJson(200, { total_reports: 3, summary: { pass_rate: 99.5 } });
+        }
+        if (req.method === "GET" && req.url === "/v1/settings/tracking") {
+          return sendJson(200, { track_opens: true, track_clicks: false, tracking_domain: "track.example.com" });
+        }
+        if (req.method === "PATCH" && req.url === "/v1/settings/tracking") {
+          return sendJson(200, { track_opens: parsedBody.track_opens ?? true, track_clicks: parsedBody.track_clicks ?? true, tracking_domain: parsedBody.tracking_domain ?? null });
+        }
+        if (req.method === "GET" && req.url.startsWith("/v1/reports/summary")) {
+          return sendJson(200, { days: 30, totals: { accepted: 100, delivered: 98 } });
+        }
+        if (req.method === "GET" && req.url.startsWith("/v1/reports/charts")) {
+          return sendJson(200, { days: 7, series: [{ date: "2026-12-20", delivered: 42 }] });
+        }
+        if (req.method === "POST" && req.url === "/v1/testing/audit") {
+          return sendJson(200, { domain: parsedBody.domain, score: 92 });
+        }
+        if (req.method === "GET" && req.url === "/v1/credentials") {
+          return sendJson(200, { credentials: [{ id: 12, kind: "api", scope: "full", label: "CI" }], total: 1 });
+        }
+        if (req.method === "POST" && req.url === "/v1/credentials") {
+          return sendJson(201, { id: 13, ...parsedBody, secret: "imk_new_secret" });
+        }
+        if (req.method === "DELETE" && req.url === "/v1/credentials/13") {
+          return sendJson(200, { id: 13, revoked: true });
+        }
+        if (req.method === "GET" && req.url === "/v1/inbound") {
+          return sendJson(200, { routes: [{ domain: "example.com", webhook_url: "https://hooks.example.com/in", enabled: true }], total: 1 });
+        }
+        if (req.method === "PUT" && req.url === "/v1/inbound/example.com") {
+          return sendJson(200, { domain: "example.com", webhook_url: parsedBody.webhook_url, enabled: parsedBody.enabled ?? true });
+        }
+        if (req.method === "DELETE" && req.url === "/v1/inbound/example.com") {
+          return sendJson(200, { domain: "example.com", deleted: true });
+        }
+        if (req.method === "GET" && req.url === "/v1/team") {
+          return sendJson(200, { members: [{ id: 5, email: "dev@example.com", role: "developer" }], total: 1 });
+        }
+        if (req.method === "POST" && req.url === "/v1/team") {
+          return sendJson(201, { id: 6, email: parsedBody.email, role: parsedBody.role, display_name: parsedBody.display_name });
+        }
+        if (req.method === "PATCH" && req.url === "/v1/team/6") {
+          return sendJson(200, { id: 6, email: "new@example.com", role: parsedBody.role });
+        }
+        if (req.method === "DELETE" && req.url === "/v1/team/6") {
+          return sendJson(200, { id: 6, removed: true });
+        }
+        if (req.method === "GET" && req.url === "/healthz") {
+          return sendJson(200, { ok: true, status: "healthy" });
+        }
 
         return sendJson(404, { error: "not_found" });
       });
@@ -416,7 +530,7 @@ describe("@impulsemail/sdk", () => {
     assert.equal(verifyWebhook(rawBody, now, sig, secret, { toleranceSeconds: 0, nowSeconds: now }), false);
   });
 
-  it("refuses HTTP redirects and sends SDK v0.1.2 User-Agent", async () => {
+  it("refuses HTTP redirects and sends SDK v0.2.0 User-Agent", async () => {
     let capturedInit = null;
     const mockClient = new ImpulseMail({
       apiKey: "imk_test",
@@ -431,7 +545,7 @@ describe("@impulsemail/sdk", () => {
     });
     await mockClient.domains.list();
     assert.equal(capturedInit.redirect, "error");
-    assert.equal(capturedInit.headers["User-Agent"], "impulsemail-node/0.1.2");
+    assert.equal(capturedInit.headers["User-Agent"], "impulsemail-node/0.2.0");
 
     const client = new ImpulseMail("imk_test", baseUrl);
     nextResponse = {
@@ -443,5 +557,235 @@ describe("@impulsemail/sdk", () => {
       () => client.domains.list(),
       (err) => err instanceof ImpulseMailError && err.code === "network_error",
     );
+  });
+
+  it("supports full v1.1 API parity across domains, webhooks, events, suppressions, dmarc, settings, reports, testing, credentials, inbound, team, and health", async () => {
+    const client = new ImpulseMail("imk_full_parity", baseUrl);
+
+    // Domains full CRUD + verify + audit + BIMI
+    const createdDom = await client.domains.create("Example.COM.", "oneclick");
+    assert.equal(lastRequest.method, "POST");
+    assert.equal(lastRequest.url, "/v1/domains");
+    assert.deepEqual(lastRequest.body, { domain: "example.com", list_unsub_mode: "oneclick" });
+    assert.equal(createdDom.domain, "example.com");
+
+    const gotDom = await client.domains.get("example.com");
+    assert.equal(lastRequest.method, "GET");
+    assert.equal(lastRequest.url, "/v1/domains/example.com");
+    assert.equal(gotDom.verified, true);
+
+    const updDom = await client.domains.update("example.com", { list_unsub_mode: "mailto", is_default: true });
+    assert.equal(lastRequest.method, "PATCH");
+    assert.equal(lastRequest.url, "/v1/domains/example.com");
+    assert.deepEqual(lastRequest.body, { list_unsub_mode: "mailto", is_default: true });
+    assert.equal(updDom.is_default, true);
+
+    const verDom = await client.domains.verify("example.com");
+    assert.equal(lastRequest.method, "POST");
+    assert.equal(lastRequest.url, "/v1/domains/example.com/verify");
+    assert.equal(verDom.verified, true);
+
+    const audDom = await client.domains.audit("example.com");
+    assert.equal(lastRequest.method, "GET");
+    assert.equal(lastRequest.url, "/v1/domains/example.com/audit");
+    assert.equal(audDom.audit.score, 95);
+
+    const bimi = await client.domains.bimiGet("example.com");
+    assert.equal(lastRequest.method, "GET");
+    assert.equal(lastRequest.url, "/v1/domains/example.com/bimi");
+    assert.equal(bimi.enabled, true);
+
+    const bimiDel = await client.domains.bimiDelete("example.com");
+    assert.equal(lastRequest.method, "DELETE");
+    assert.equal(lastRequest.url, "/v1/domains/example.com/bimi");
+    assert.equal(bimiDel.deleted, true);
+
+    const delDom = await client.domains.delete("example.com");
+    assert.equal(lastRequest.method, "DELETE");
+    assert.equal(lastRequest.url, "/v1/domains/example.com");
+    assert.equal(delDom.deleted, true);
+
+    // Webhooks CRUD + test + deliveries + replay
+    const whList = await client.webhooks.list();
+    assert.equal(lastRequest.url, "/v1/webhooks");
+    assert.equal(whList.webhooks.length, 1);
+
+    const whNew = await client.webhooks.create("https://hooks.example.com/ev", ["delivered", "bounced"]);
+    assert.equal(lastRequest.method, "POST");
+    assert.deepEqual(lastRequest.body, { url: "https://hooks.example.com/ev", events: ["delivered", "bounced"] });
+    assert.equal(whNew.secret, "whsec_new");
+
+    const whGet = await client.webhooks.get(7);
+    assert.equal(lastRequest.url, "/v1/webhooks/7");
+    assert.equal(whGet.id, 7);
+
+    const whUpd = await client.webhooks.update(7, { events: ["bounced"] });
+    assert.equal(lastRequest.method, "PATCH");
+    assert.equal(lastRequest.url, "/v1/webhooks/7");
+    assert.deepEqual(lastRequest.body, { events: ["bounced"] });
+    assert.deepEqual(whUpd.events, ["bounced"]);
+
+    const whTest = await client.webhooks.test(7, "delivered");
+    assert.equal(lastRequest.method, "POST");
+    assert.equal(lastRequest.url, "/v1/webhooks/7/test");
+    assert.deepEqual(lastRequest.body, { event_type: "delivered" });
+    assert.equal(whTest.delivered, true);
+
+    const whDels = await client.webhooks.listDeliveries(7, 25);
+    assert.equal(lastRequest.method, "GET");
+    assert.equal(lastRequest.url, "/v1/webhooks/7/deliveries?limit=25");
+    assert.equal(whDels.deliveries[0].id, 91);
+
+    const whRepDel = await client.webhooks.replayDelivery(91);
+    assert.equal(lastRequest.method, "POST");
+    assert.equal(lastRequest.url, "/v1/webhooks/deliveries/91/replay");
+    assert.equal(whRepDel.delivery_id, 92);
+
+    const whRepEv = await client.webhooks.replayEvent(7, "ev_1");
+    assert.equal(lastRequest.method, "POST");
+    assert.equal(lastRequest.url, "/v1/webhooks/7/replay-event");
+    assert.deepEqual(lastRequest.body, { event_uid: "ev_1" });
+    assert.equal(whRepEv.ok, true);
+
+    const whDel = await client.webhooks.delete(7);
+    assert.equal(lastRequest.method, "DELETE");
+    assert.equal(lastRequest.url, "/v1/webhooks/7");
+    assert.equal(whDel.deleted, true);
+
+    // Events
+    const evs = await client.events.list({
+      type: "bounced",
+      domain: "example.com",
+      recipient: "bad@example.org",
+      message_uid: "m_1",
+      tag: "campaign:promo",
+      limit: 50,
+      cursor: 10,
+    });
+    assert.equal(lastRequest.method, "GET");
+    assert.equal(
+      lastRequest.url,
+      "/v1/events?type=bounced&domain=example.com&recipient=bad%40example.org&message_uid=m_1&tag=campaign%3Apromo&limit=50&cursor=10",
+    );
+    assert.equal(evs.events.length, 1);
+
+    // Suppressions
+    const sups = await client.suppressions.list({ search: "bad@", limit: 20, cursor: 0 });
+    assert.equal(lastRequest.url, "/v1/suppressions?search=bad%40&limit=20&cursor=0");
+    assert.equal(sups.suppressions.length, 1);
+
+    const supAdd = await client.suppressions.add("bad@example.org", "manual");
+    assert.equal(lastRequest.method, "POST");
+    assert.deepEqual(lastRequest.body, { email: "bad@example.org", reason: "manual" });
+    assert.equal(supAdd.suppressed, true);
+
+    const supRem = await client.suppressions.remove("bad@example.org");
+    assert.equal(lastRequest.method, "DELETE");
+    assert.equal(lastRequest.url, "/v1/suppressions/bad%40example.org");
+    assert.equal(supRem.deleted, true);
+
+    // DMARC
+    const dmarc = await client.dmarc.reports({ domain: "example.com", days: 14, limit: 30 });
+    assert.equal(lastRequest.url, "/v1/dmarc/reports?domain=example.com&days=14&limit=30");
+    assert.equal(dmarc.total_reports, 3);
+
+    // Settings
+    const trkGet = await client.settings.getTracking();
+    assert.equal(lastRequest.url, "/v1/settings/tracking");
+    assert.equal(trkGet.track_opens, true);
+
+    const trkUpd = await client.settings.updateTracking({ track_opens: false, track_clicks: true, tracking_domain: "t.example.com" });
+    assert.equal(lastRequest.method, "PATCH");
+    assert.deepEqual(lastRequest.body, { track_opens: false, track_clicks: true, tracking_domain: "t.example.com" });
+    assert.equal(trkUpd.track_opens, false);
+
+    // Reports
+    const rSum = await client.reports.summary({ days: 30, domain: "example.com" });
+    assert.equal(lastRequest.url, "/v1/reports/summary?days=30&domain=example.com");
+    assert.equal(rSum.totals.delivered, 98);
+
+    const rCh = await client.reports.charts({ days: 7, domain: "example.com", tag: "env:prod" });
+    assert.equal(lastRequest.url, "/v1/reports/charts?days=7&domain=example.com&tag=env%3Aprod");
+    assert.equal(rCh.series[0].delivered, 42);
+
+    // Testing
+    const tAud = await client.testing.audit("Example.COM.");
+    assert.equal(lastRequest.method, "POST");
+    assert.equal(lastRequest.url, "/v1/testing/audit");
+    assert.deepEqual(lastRequest.body, { domain: "example.com" });
+    assert.equal(tAud.score, 92);
+
+    // Credentials
+    const creds = await client.credentials.list();
+    assert.equal(lastRequest.url, "/v1/credentials");
+    assert.equal(creds.credentials[0].id, 12);
+
+    const credNew = await client.credentials.create({ kind: "api", scope: "send", label: "Worker" });
+    assert.equal(lastRequest.method, "POST");
+    assert.deepEqual(lastRequest.body, { kind: "api", scope: "send", label: "Worker" });
+    assert.equal(credNew.id, 13);
+
+    const credRev = await client.credentials.revoke(13);
+    assert.equal(lastRequest.method, "DELETE");
+    assert.equal(lastRequest.url, "/v1/credentials/13");
+    assert.equal(credRev.revoked, true);
+
+    // Inbound
+    const inbList = await client.inbound.list();
+    assert.equal(lastRequest.url, "/v1/inbound");
+    assert.equal(inbList.routes.length, 1);
+
+    const inbSet = await client.inbound.set("example.com", "https://hooks.example.com/in", true);
+    assert.equal(lastRequest.method, "PUT");
+    assert.equal(lastRequest.url, "/v1/inbound/example.com");
+    assert.deepEqual(lastRequest.body, { webhook_url: "https://hooks.example.com/in", enabled: true });
+    assert.equal(inbSet.enabled, true);
+
+    const inbDel = await client.inbound.delete("example.com");
+    assert.equal(lastRequest.method, "DELETE");
+    assert.equal(lastRequest.url, "/v1/inbound/example.com");
+    assert.equal(inbDel.deleted, true);
+
+    // Team
+    const teamList = await client.team.list();
+    assert.equal(lastRequest.url, "/v1/team");
+    assert.equal(teamList.members[0].role, "developer");
+
+    const teamInv = await client.team.invite("new@example.com", "admin", "Ada");
+    assert.equal(lastRequest.method, "POST");
+    assert.deepEqual(lastRequest.body, { email: "new@example.com", role: "admin", display_name: "Ada" });
+    assert.equal(teamInv.id, 6);
+
+    const teamUpd = await client.team.updateRole(6, "viewer");
+    assert.equal(lastRequest.method, "PATCH");
+    assert.equal(lastRequest.url, "/v1/team/6");
+    assert.deepEqual(lastRequest.body, { role: "viewer" });
+    assert.equal(teamUpd.role, "viewer");
+
+    const teamRem = await client.team.remove(6);
+    assert.equal(lastRequest.method, "DELETE");
+    assert.equal(lastRequest.url, "/v1/team/6");
+    assert.equal(teamRem.removed, true);
+
+    // Health
+    const health = await client.health();
+    assert.equal(lastRequest.method, "GET");
+    assert.equal(lastRequest.url, "/healthz");
+    assert.equal(health.ok, true);
+  });
+
+  it("rejects path traversal and invalid dynamic path segments", async () => {
+    const client = new ImpulseMail("imk_test", baseUrl);
+    await assert.rejects(() => client.domains.get("../etc/passwd"), TypeError);
+    await assert.rejects(() => client.domains.bimiGet("evil.com/../../x"), TypeError);
+    await assert.rejects(() => client.suppressions.remove("../admin"), TypeError);
+    await assert.rejects(() => client.templates.get("foo/bar"), TypeError);
+    await assert.rejects(() => client.emails.get("..\\secret"), TypeError);
+    await assert.rejects(() => client.webhooks.get("../1"), TypeError);
+    await assert.rejects(() => client.webhooks.get(0), TypeError);
+    await assert.rejects(() => client.webhooks.replayDelivery(-5), TypeError);
+    await assert.rejects(() => client.credentials.revoke("1/2"), TypeError);
+    await assert.rejects(() => client.team.remove("0"), TypeError);
+    await assert.rejects(() => client.inbound.delete("../bad"), TypeError);
   });
 });

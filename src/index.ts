@@ -1,19 +1,53 @@
 import type {
   BatchSendResponse,
+  BimiConfig,
+  BimiDeleteResponse,
   CancelMessageResponse,
+  CreateCredentialParams,
+  Credential,
+  CredentialsListResponse,
+  DmarcReportsParams,
+  DmarcReportsResponse,
+  Domain,
+  DomainAuditResponse,
+  DomainDeleteResponse,
   DomainListResponse,
+  DomainUpdateParams,
+  DomainVerifyResponse,
   EmailTag,
   EmailTagsInput,
+  EventsListParams,
+  EventsListResponse,
+  HealthResponse,
   ImpulseMailOptions,
+  InboundDeleteResponse,
+  InboundListResponse,
+  InboundRoute,
+  ListUnsubMode,
   MessageResponse,
+  ReportsChartsParams,
+  ReportsChartsResponse,
+  ReportsSummaryParams,
+  ReportsSummaryResponse,
   ResendMessageResponse,
+  RevokeCredentialResponse,
   ScheduledListResponse,
   SendEmailParams,
   SendEmailResponse,
+  SuppressionMutationResponse,
+  SuppressionsListParams,
+  SuppressionsListResponse,
+  TeamListResponse,
+  TeamMember,
+  TeamRemoveResponse,
+  TeamRole,
   Template,
   TemplateDeleteResponse,
   TemplateListResponse,
   TemplateSaveParams,
+  TestingAuditResponse,
+  TrackingSettings,
+  UpdateTrackingSettingsParams,
 } from "./types.js";
 import { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders } from "./webhooks.js";
 
@@ -21,7 +55,7 @@ export type * from "./types.js";
 export { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders };
 
 const DEFAULT_TIMEOUT_MS = 30_000;
-const SDK_USER_AGENT = "impulsemail-node/0.1.2";
+const SDK_USER_AGENT = "impulsemail-node/0.2.0";
 
 export class ImpulseMailError extends Error {
   readonly status: number;
@@ -51,6 +85,64 @@ export class ImpulseMailError extends Error {
       this.retryAfter = Number.parseInt(ra.trim(), 10);
     }
   }
+}
+
+function safePathSegment(val: string, label = "id"): string {
+  const clean = String(val ?? "").trim();
+  if (
+    !clean ||
+    clean.length > 254 ||
+    clean.includes("..") ||
+    clean.includes("/") ||
+    clean.includes("\\") ||
+    /[\x00-\x1f\x7f]/.test(clean)
+  ) {
+    throw new TypeError(`Invalid ${label}`);
+  }
+  return encodeURIComponent(clean);
+}
+
+function safeDomain(domain: string): string {
+  const clean = String(domain ?? "").trim().replace(/\.+$/, "").toLowerCase();
+  if (
+    !clean ||
+    clean.length > 253 ||
+    clean.includes("..") ||
+    clean.includes("/") ||
+    clean.includes("\\") ||
+    !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/.test(clean)
+  ) {
+    throw new TypeError("Invalid domain name");
+  }
+  return encodeURIComponent(clean);
+}
+
+function safeIntId(id: number | string, label = "id"): string {
+  if (typeof id === "number") {
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new TypeError(`Invalid ${label}`);
+    }
+    return String(id);
+  }
+  const clean = String(id ?? "").trim();
+  if (!/^[1-9]\d*$/.test(clean)) {
+    throw new TypeError(`Invalid ${label}`);
+  }
+  return clean;
+}
+
+function buildQuery(params?: Record<string, string | number | boolean | undefined | null>): string {
+  if (!params) {
+    return "";
+  }
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== "") {
+      qs.set(k, String(v));
+    }
+  }
+  const str = qs.toString();
+  return str ? `?${str}` : "";
 }
 
 function normalizeBaseUrl(rawUrl: string, allowInsecureHttp = false): string {
@@ -150,14 +242,14 @@ export class EmailsClient {
 
   /** GET /v1/messages/{messageUid} */
   async get(messageUid: string): Promise<MessageResponse> {
-    return this.#request<MessageResponse>("GET", `/v1/messages/${encodeURIComponent(messageUid)}`);
+    return this.#request<MessageResponse>("GET", `/v1/messages/${safePathSegment(messageUid, "message_uid")}`);
   }
 
   /** DELETE /v1/messages/{messageUid}/schedule */
   async cancel(messageUid: string): Promise<CancelMessageResponse> {
     return this.#request<CancelMessageResponse>(
       "DELETE",
-      `/v1/messages/${encodeURIComponent(messageUid)}/schedule`,
+      `/v1/messages/${safePathSegment(messageUid, "message_uid")}/schedule`,
     );
   }
 
@@ -165,7 +257,7 @@ export class EmailsClient {
   async resend(messageUid: string): Promise<ResendMessageResponse> {
     return this.#request<ResendMessageResponse>(
       "POST",
-      `/v1/messages/${encodeURIComponent(messageUid)}/resend`,
+      `/v1/messages/${safePathSegment(messageUid, "message_uid")}/resend`,
     );
   }
 
@@ -189,7 +281,7 @@ export class TemplatesClient {
 
   /** GET /v1/templates/{slug} */
   async get(slug: string): Promise<Template> {
-    return this.#request<Template>("GET", `/v1/templates/${encodeURIComponent(slug)}`);
+    return this.#request<Template>("GET", `/v1/templates/${safePathSegment(slug, "slug")}`);
   }
 
   /** POST /v1/templates (creates or updates the template identified by `slug`) */
@@ -201,7 +293,7 @@ export class TemplatesClient {
 
   /** DELETE /v1/templates/{slug} */
   async delete(slug: string): Promise<TemplateDeleteResponse> {
-    return this.#request<TemplateDeleteResponse>("DELETE", `/v1/templates/${encodeURIComponent(slug)}`);
+    return this.#request<TemplateDeleteResponse>("DELETE", `/v1/templates/${safePathSegment(slug, "slug")}`);
   }
 }
 
@@ -216,6 +308,263 @@ export class DomainsClient {
   async list(): Promise<DomainListResponse> {
     return this.#request<DomainListResponse>("GET", "/v1/domains");
   }
+
+  /** POST /v1/domains */
+  async create(domain: string, listUnsubMode?: ListUnsubMode): Promise<Domain> {
+    const clean = decodeURIComponent(safeDomain(domain));
+    const body: Record<string, unknown> = { domain: clean };
+    if (listUnsubMode !== undefined) {
+      body.list_unsub_mode = listUnsubMode;
+    }
+    return this.#request<Domain>("POST", "/v1/domains", { body });
+  }
+
+  /** GET /v1/domains/{domain} */
+  async get(domain: string): Promise<Domain> {
+    return this.#request<Domain>("GET", `/v1/domains/${safeDomain(domain)}`);
+  }
+
+  /** PATCH /v1/domains/{domain} */
+  async update(domain: string, opts: DomainUpdateParams): Promise<Domain> {
+    const body: Record<string, unknown> = {};
+    if (opts.list_unsub_mode !== undefined) body.list_unsub_mode = opts.list_unsub_mode;
+    if (opts.is_default !== undefined) body.is_default = opts.is_default;
+    return this.#request<Domain>("PATCH", `/v1/domains/${safeDomain(domain)}`, { body });
+  }
+
+  /** DELETE /v1/domains/{domain} */
+  async delete(domain: string): Promise<DomainDeleteResponse> {
+    return this.#request<DomainDeleteResponse>("DELETE", `/v1/domains/${safeDomain(domain)}`);
+  }
+
+  /** POST /v1/domains/{domain}/verify */
+  async verify(domain: string): Promise<DomainVerifyResponse> {
+    return this.#request<DomainVerifyResponse>("POST", `/v1/domains/${safeDomain(domain)}/verify`, { body: {} });
+  }
+
+  /** GET /v1/domains/{domain}/audit */
+  async audit(domain: string): Promise<DomainAuditResponse> {
+    return this.#request<DomainAuditResponse>("GET", `/v1/domains/${safeDomain(domain)}/audit`);
+  }
+
+  /** GET /v1/domains/{domain}/bimi */
+  async bimiGet(domain: string): Promise<BimiConfig> {
+    return this.#request<BimiConfig>("GET", `/v1/domains/${safeDomain(domain)}/bimi`);
+  }
+
+  /** DELETE /v1/domains/{domain}/bimi */
+  async bimiDelete(domain: string): Promise<BimiDeleteResponse> {
+    return this.#request<BimiDeleteResponse>("DELETE", `/v1/domains/${safeDomain(domain)}/bimi`);
+  }
+}
+
+export class EventsClient {
+  readonly #request: RequestFn;
+
+  constructor(request: RequestFn) {
+    this.#request = request;
+  }
+
+  /** GET /v1/events */
+  async list(params?: EventsListParams): Promise<EventsListResponse> {
+    const qs = buildQuery(params as Record<string, string | number | boolean | undefined | null> | undefined);
+    return this.#request<EventsListResponse>("GET", `/v1/events${qs}`);
+  }
+}
+
+export class SuppressionsClient {
+  readonly #request: RequestFn;
+
+  constructor(request: RequestFn) {
+    this.#request = request;
+  }
+
+  /** GET /v1/suppressions */
+  async list(params?: SuppressionsListParams): Promise<SuppressionsListResponse> {
+    const qs = buildQuery(params as Record<string, string | number | boolean | undefined | null> | undefined);
+    return this.#request<SuppressionsListResponse>("GET", `/v1/suppressions${qs}`);
+  }
+
+  /** POST /v1/suppressions */
+  async add(email: string, reason = "manual"): Promise<SuppressionMutationResponse> {
+    const clean = String(email ?? "").trim();
+    if (!clean) {
+      throw new TypeError("Invalid email");
+    }
+    return this.#request<SuppressionMutationResponse>("POST", "/v1/suppressions", {
+      body: { email: clean, reason: reason || "manual" },
+    });
+  }
+
+  /** DELETE /v1/suppressions/{email} */
+  async remove(email: string): Promise<SuppressionMutationResponse> {
+    return this.#request<SuppressionMutationResponse>(
+      "DELETE",
+      `/v1/suppressions/${safePathSegment(email, "email")}`,
+    );
+  }
+}
+
+export class DmarcClient {
+  readonly #request: RequestFn;
+
+  constructor(request: RequestFn) {
+    this.#request = request;
+  }
+
+  /** GET /v1/dmarc/reports */
+  async reports(params?: DmarcReportsParams): Promise<DmarcReportsResponse> {
+    const qs = buildQuery(params as Record<string, string | number | boolean | undefined | null> | undefined);
+    return this.#request<DmarcReportsResponse>("GET", `/v1/dmarc/reports${qs}`);
+  }
+}
+
+export class SettingsClient {
+  readonly #request: RequestFn;
+
+  constructor(request: RequestFn) {
+    this.#request = request;
+  }
+
+  /** GET /v1/settings/tracking */
+  async getTracking(): Promise<TrackingSettings> {
+    return this.#request<TrackingSettings>("GET", "/v1/settings/tracking");
+  }
+
+  /** PATCH /v1/settings/tracking */
+  async updateTracking(opts: UpdateTrackingSettingsParams): Promise<TrackingSettings> {
+    const body: Record<string, unknown> = {};
+    if (opts.track_opens !== undefined) body.track_opens = opts.track_opens;
+    if (opts.track_clicks !== undefined) body.track_clicks = opts.track_clicks;
+    if (opts.tracking_domain !== undefined) body.tracking_domain = opts.tracking_domain;
+    return this.#request<TrackingSettings>("PATCH", "/v1/settings/tracking", { body });
+  }
+}
+
+export class ReportsClient {
+  readonly #request: RequestFn;
+
+  constructor(request: RequestFn) {
+    this.#request = request;
+  }
+
+  /** GET /v1/reports/summary */
+  async summary(params?: ReportsSummaryParams): Promise<ReportsSummaryResponse> {
+    const qs = buildQuery(params as Record<string, string | number | boolean | undefined | null> | undefined);
+    return this.#request<ReportsSummaryResponse>("GET", `/v1/reports/summary${qs}`);
+  }
+
+  /** GET /v1/reports/charts */
+  async charts(params?: ReportsChartsParams): Promise<ReportsChartsResponse> {
+    const qs = buildQuery(params as Record<string, string | number | boolean | undefined | null> | undefined);
+    return this.#request<ReportsChartsResponse>("GET", `/v1/reports/charts${qs}`);
+  }
+}
+
+export class TestingClient {
+  readonly #request: RequestFn;
+
+  constructor(request: RequestFn) {
+    this.#request = request;
+  }
+
+  /** POST /v1/testing/audit */
+  async audit(domain: string): Promise<TestingAuditResponse> {
+    const clean = decodeURIComponent(safeDomain(domain));
+    return this.#request<TestingAuditResponse>("POST", "/v1/testing/audit", {
+      body: { domain: clean },
+    });
+  }
+}
+
+export class CredentialsClient {
+  readonly #request: RequestFn;
+
+  constructor(request: RequestFn) {
+    this.#request = request;
+  }
+
+  /** GET /v1/credentials */
+  async list(): Promise<CredentialsListResponse> {
+    return this.#request<CredentialsListResponse>("GET", "/v1/credentials");
+  }
+
+  /** POST /v1/credentials */
+  async create(opts: CreateCredentialParams): Promise<Credential> {
+    const body: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(opts ?? {})) {
+      if (v !== undefined) {
+        body[k] = v;
+      }
+    }
+    return this.#request<Credential>("POST", "/v1/credentials", { body });
+  }
+
+  /** DELETE /v1/credentials/{id} */
+  async revoke(id: number | string): Promise<RevokeCredentialResponse> {
+    return this.#request<RevokeCredentialResponse>("DELETE", `/v1/credentials/${safeIntId(id, "credential id")}`);
+  }
+}
+
+export class InboundClient {
+  readonly #request: RequestFn;
+
+  constructor(request: RequestFn) {
+    this.#request = request;
+  }
+
+  /** GET /v1/inbound */
+  async list(): Promise<InboundListResponse> {
+    return this.#request<InboundListResponse>("GET", "/v1/inbound");
+  }
+
+  /** PUT /v1/inbound/{domain} */
+  async set(domain: string, webhookUrl: string, enabled?: boolean): Promise<InboundRoute> {
+    const body: Record<string, unknown> = { webhook_url: webhookUrl };
+    if (enabled !== undefined) {
+      body.enabled = enabled;
+    }
+    return this.#request<InboundRoute>("PUT", `/v1/inbound/${safeDomain(domain)}`, { body });
+  }
+
+  /** DELETE /v1/inbound/{domain} */
+  async delete(domain: string): Promise<InboundDeleteResponse> {
+    return this.#request<InboundDeleteResponse>("DELETE", `/v1/inbound/${safeDomain(domain)}`);
+  }
+}
+
+export class TeamClient {
+  readonly #request: RequestFn;
+
+  constructor(request: RequestFn) {
+    this.#request = request;
+  }
+
+  /** GET /v1/team */
+  async list(): Promise<TeamListResponse> {
+    return this.#request<TeamListResponse>("GET", "/v1/team");
+  }
+
+  /** POST /v1/team */
+  async invite(email: string, role: TeamRole | string, displayName?: string): Promise<TeamMember> {
+    const body: Record<string, unknown> = { email, role };
+    if (displayName !== undefined && displayName !== "") {
+      body.display_name = displayName;
+    }
+    return this.#request<TeamMember>("POST", "/v1/team", { body });
+  }
+
+  /** PATCH /v1/team/{id} */
+  async updateRole(id: number | string, role: TeamRole | string): Promise<TeamMember> {
+    return this.#request<TeamMember>("PATCH", `/v1/team/${safeIntId(id, "team member id")}`, {
+      body: { role },
+    });
+  }
+
+  /** DELETE /v1/team/{id} */
+  async remove(id: number | string): Promise<TeamRemoveResponse> {
+    return this.#request<TeamRemoveResponse>("DELETE", `/v1/team/${safeIntId(id, "team member id")}`);
+  }
 }
 
 export class ImpulseMail {
@@ -229,6 +578,15 @@ export class ImpulseMail {
   readonly templates: TemplatesClient;
   readonly domains: DomainsClient;
   readonly webhooks: WebhooksClient;
+  readonly events: EventsClient;
+  readonly suppressions: SuppressionsClient;
+  readonly dmarc: DmarcClient;
+  readonly settings: SettingsClient;
+  readonly reports: ReportsClient;
+  readonly testing: TestingClient;
+  readonly credentials: CredentialsClient;
+  readonly inbound: InboundClient;
+  readonly team: TeamClient;
 
   constructor(options: ImpulseMailOptions);
   constructor(apiKey: string, baseUrl: string, options?: Omit<ImpulseMailOptions, "apiKey" | "baseUrl">);
@@ -263,7 +621,21 @@ export class ImpulseMail {
     this.emails = new EmailsClient(req);
     this.templates = new TemplatesClient(req);
     this.domains = new DomainsClient(req);
-    this.webhooks = new WebhooksClient();
+    this.webhooks = new WebhooksClient(req);
+    this.events = new EventsClient(req);
+    this.suppressions = new SuppressionsClient(req);
+    this.dmarc = new DmarcClient(req);
+    this.settings = new SettingsClient(req);
+    this.reports = new ReportsClient(req);
+    this.testing = new TestingClient(req);
+    this.credentials = new CredentialsClient(req);
+    this.inbound = new InboundClient(req);
+    this.team = new TeamClient(req);
+  }
+
+  /** GET /healthz */
+  async health(): Promise<HealthResponse> {
+    return this.#request<HealthResponse>("GET", "/healthz");
   }
 
   async #request<T>(

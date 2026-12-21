@@ -1,6 +1,19 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 const DEFAULT_TOLERANCE_SECONDS = 300;
 const SIGNATURE_PREFIX = "sha256=";
+function safeIntId(id, label = "id") {
+    if (typeof id === "number") {
+        if (!Number.isInteger(id) || id <= 0) {
+            throw new TypeError(`Invalid ${label}`);
+        }
+        return String(id);
+    }
+    const clean = String(id ?? "").trim();
+    if (!/^[1-9]\d*$/.test(clean)) {
+        throw new TypeError(`Invalid ${label}`);
+    }
+    return clean;
+}
 function toRawBuffer(rawBody) {
     if (Buffer.isBuffer(rawBody)) {
         return rawBody;
@@ -101,6 +114,72 @@ export function verifyWebhookHeaders(rawBody, headers, secret, toleranceSecondsO
     return verifyWebhook(rawBody, ts, sig, secret, toleranceSecondsOrOptions);
 }
 export class WebhooksClient {
+    #request;
+    constructor(request) {
+        this.#request = request;
+    }
+    #req() {
+        if (!this.#request) {
+            throw new Error("WebhooksClient API methods require an ImpulseMail client instance");
+        }
+        return this.#request;
+    }
+    /** GET /v1/webhooks */
+    async list() {
+        return this.#req()("GET", "/v1/webhooks");
+    }
+    /** POST /v1/webhooks */
+    async create(url, events) {
+        const body = { url };
+        if (events !== undefined) {
+            body.events = events;
+        }
+        return this.#req()("POST", "/v1/webhooks", { body });
+    }
+    /** GET /v1/webhooks/{id} */
+    async get(id) {
+        return this.#req()("GET", `/v1/webhooks/${safeIntId(id, "webhook id")}`);
+    }
+    /** PATCH /v1/webhooks/{id} */
+    async update(id, opts) {
+        const body = {};
+        if (opts.url !== undefined)
+            body.url = opts.url;
+        if (opts.events !== undefined)
+            body.events = opts.events;
+        return this.#req()("PATCH", `/v1/webhooks/${safeIntId(id, "webhook id")}`, { body });
+    }
+    /** DELETE /v1/webhooks/{id} */
+    async delete(id) {
+        return this.#req()("DELETE", `/v1/webhooks/${safeIntId(id, "webhook id")}`);
+    }
+    /** POST /v1/webhooks/{id}/test */
+    async test(id, eventType) {
+        const body = eventType !== undefined && eventType !== "" ? { event_type: eventType } : {};
+        return this.#req()("POST", `/v1/webhooks/${safeIntId(id, "webhook id")}/test`, { body });
+    }
+    /** GET /v1/webhooks/{id}/deliveries */
+    async listDeliveries(id, limit) {
+        const seg = safeIntId(id, "webhook id");
+        const qs = limit !== undefined ? `?limit=${encodeURIComponent(String(limit))}` : "";
+        return this.#req()("GET", `/v1/webhooks/${seg}/deliveries${qs}`);
+    }
+    /** POST /v1/webhooks/deliveries/{deliveryId}/replay */
+    async replayDelivery(deliveryId) {
+        const seg = safeIntId(deliveryId, "delivery id");
+        return this.#req()("POST", `/v1/webhooks/deliveries/${seg}/replay`, { body: {} });
+    }
+    /** POST /v1/webhooks/{id}/replay-event */
+    async replayEvent(id, eventUid) {
+        const seg = safeIntId(id, "webhook id");
+        const cleanUid = String(eventUid ?? "").trim();
+        if (!cleanUid) {
+            throw new TypeError("Invalid event_uid");
+        }
+        return this.#req()("POST", `/v1/webhooks/${seg}/replay-event`, {
+            body: { event_uid: cleanUid },
+        });
+    }
     verify(rawBody, timestamp, signature, secret, toleranceSecondsOrOptions = DEFAULT_TOLERANCE_SECONDS) {
         return verifyWebhook(rawBody, timestamp, signature, secret, toleranceSecondsOrOptions);
     }

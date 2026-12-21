@@ -1,4 +1,4 @@
-import type { BatchSendResponse, CancelMessageResponse, DomainListResponse, ImpulseMailOptions, MessageResponse, ResendMessageResponse, ScheduledListResponse, SendEmailParams, SendEmailResponse, Template, TemplateDeleteResponse, TemplateListResponse, TemplateSaveParams } from "./types.js";
+import type { BatchSendResponse, BimiConfig, BimiDeleteResponse, CancelMessageResponse, CreateCredentialParams, Credential, CredentialsListResponse, DmarcReportsParams, DmarcReportsResponse, Domain, DomainAuditResponse, DomainDeleteResponse, DomainListResponse, DomainUpdateParams, DomainVerifyResponse, EventsListParams, EventsListResponse, HealthResponse, ImpulseMailOptions, InboundDeleteResponse, InboundListResponse, InboundRoute, ListUnsubMode, MessageResponse, ReportsChartsParams, ReportsChartsResponse, ReportsSummaryParams, ReportsSummaryResponse, ResendMessageResponse, RevokeCredentialResponse, ScheduledListResponse, SendEmailParams, SendEmailResponse, SuppressionMutationResponse, SuppressionsListParams, SuppressionsListResponse, TeamListResponse, TeamMember, TeamRemoveResponse, TeamRole, Template, TemplateDeleteResponse, TemplateListResponse, TemplateSaveParams, TestingAuditResponse, TrackingSettings, UpdateTrackingSettingsParams } from "./types.js";
 import { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders } from "./webhooks.js";
 export type * from "./types.js";
 export { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders };
@@ -48,6 +48,98 @@ export declare class DomainsClient {
     constructor(request: RequestFn);
     /** GET /v1/domains */
     list(): Promise<DomainListResponse>;
+    /** POST /v1/domains */
+    create(domain: string, listUnsubMode?: ListUnsubMode): Promise<Domain>;
+    /** GET /v1/domains/{domain} */
+    get(domain: string): Promise<Domain>;
+    /** PATCH /v1/domains/{domain} */
+    update(domain: string, opts: DomainUpdateParams): Promise<Domain>;
+    /** DELETE /v1/domains/{domain} */
+    delete(domain: string): Promise<DomainDeleteResponse>;
+    /** POST /v1/domains/{domain}/verify */
+    verify(domain: string): Promise<DomainVerifyResponse>;
+    /** GET /v1/domains/{domain}/audit */
+    audit(domain: string): Promise<DomainAuditResponse>;
+    /** GET /v1/domains/{domain}/bimi */
+    bimiGet(domain: string): Promise<BimiConfig>;
+    /** DELETE /v1/domains/{domain}/bimi */
+    bimiDelete(domain: string): Promise<BimiDeleteResponse>;
+}
+export declare class EventsClient {
+    #private;
+    constructor(request: RequestFn);
+    /** GET /v1/events */
+    list(params?: EventsListParams): Promise<EventsListResponse>;
+}
+export declare class SuppressionsClient {
+    #private;
+    constructor(request: RequestFn);
+    /** GET /v1/suppressions */
+    list(params?: SuppressionsListParams): Promise<SuppressionsListResponse>;
+    /** POST /v1/suppressions */
+    add(email: string, reason?: string): Promise<SuppressionMutationResponse>;
+    /** DELETE /v1/suppressions/{email} */
+    remove(email: string): Promise<SuppressionMutationResponse>;
+}
+export declare class DmarcClient {
+    #private;
+    constructor(request: RequestFn);
+    /** GET /v1/dmarc/reports */
+    reports(params?: DmarcReportsParams): Promise<DmarcReportsResponse>;
+}
+export declare class SettingsClient {
+    #private;
+    constructor(request: RequestFn);
+    /** GET /v1/settings/tracking */
+    getTracking(): Promise<TrackingSettings>;
+    /** PATCH /v1/settings/tracking */
+    updateTracking(opts: UpdateTrackingSettingsParams): Promise<TrackingSettings>;
+}
+export declare class ReportsClient {
+    #private;
+    constructor(request: RequestFn);
+    /** GET /v1/reports/summary */
+    summary(params?: ReportsSummaryParams): Promise<ReportsSummaryResponse>;
+    /** GET /v1/reports/charts */
+    charts(params?: ReportsChartsParams): Promise<ReportsChartsResponse>;
+}
+export declare class TestingClient {
+    #private;
+    constructor(request: RequestFn);
+    /** POST /v1/testing/audit */
+    audit(domain: string): Promise<TestingAuditResponse>;
+}
+export declare class CredentialsClient {
+    #private;
+    constructor(request: RequestFn);
+    /** GET /v1/credentials */
+    list(): Promise<CredentialsListResponse>;
+    /** POST /v1/credentials */
+    create(opts: CreateCredentialParams): Promise<Credential>;
+    /** DELETE /v1/credentials/{id} */
+    revoke(id: number | string): Promise<RevokeCredentialResponse>;
+}
+export declare class InboundClient {
+    #private;
+    constructor(request: RequestFn);
+    /** GET /v1/inbound */
+    list(): Promise<InboundListResponse>;
+    /** PUT /v1/inbound/{domain} */
+    set(domain: string, webhookUrl: string, enabled?: boolean): Promise<InboundRoute>;
+    /** DELETE /v1/inbound/{domain} */
+    delete(domain: string): Promise<InboundDeleteResponse>;
+}
+export declare class TeamClient {
+    #private;
+    constructor(request: RequestFn);
+    /** GET /v1/team */
+    list(): Promise<TeamListResponse>;
+    /** POST /v1/team */
+    invite(email: string, role: TeamRole | string, displayName?: string): Promise<TeamMember>;
+    /** PATCH /v1/team/{id} */
+    updateRole(id: number | string, role: TeamRole | string): Promise<TeamMember>;
+    /** DELETE /v1/team/{id} */
+    remove(id: number | string): Promise<TeamRemoveResponse>;
 }
 export declare class ImpulseMail {
     #private;
@@ -55,8 +147,19 @@ export declare class ImpulseMail {
     readonly templates: TemplatesClient;
     readonly domains: DomainsClient;
     readonly webhooks: WebhooksClient;
+    readonly events: EventsClient;
+    readonly suppressions: SuppressionsClient;
+    readonly dmarc: DmarcClient;
+    readonly settings: SettingsClient;
+    readonly reports: ReportsClient;
+    readonly testing: TestingClient;
+    readonly credentials: CredentialsClient;
+    readonly inbound: InboundClient;
+    readonly team: TeamClient;
     constructor(options: ImpulseMailOptions);
     constructor(apiKey: string, baseUrl: string, options?: Omit<ImpulseMailOptions, "apiKey" | "baseUrl">);
+    /** GET /healthz */
+    health(): Promise<HealthResponse>;
 }
 export { ImpulseMail as ImpulseMailClient };
 export default ImpulseMail;

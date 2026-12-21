@@ -1,6 +1,6 @@
 # `@impulsemail/sdk` (Node.js / TypeScript)
 
-Official **zero-dependency** TypeScript & ESM SDK for the [ImpulseMail](https://impulsemail.io) transactional email REST API (11 sending, scheduling, template, and domain endpoints) and HMAC-SHA256 signed webhooks (Node.js 18+, native `fetch`). Defaults to `https://api.impulsemail.io` (override with `baseUrl` for self-hosted white-label ImpulseMail servers).
+Official **zero-dependency** TypeScript & ESM SDK (`v0.2.0`) for the full [ImpulseMail](https://impulsemail.io) v1.1 REST API (sending, scheduling, templates, domains & BIMI, webhooks & delivery replay, events, suppressions, DMARC, tracking settings, reports, deliverability testing, credentials, inbound routes, team RBAC, and health) plus constant-time HMAC-SHA256 webhook verification (Node.js 18+, native `fetch`). Defaults to `https://api.impulsemail.io` (override with `baseUrl` for self-hosted white-label ImpulseMail servers).
 
 - **Website & Pricing:** [impulsemail.io](https://impulsemail.io) · [Compare vs. Postmark / SendGrid / Resend / Mailgun](https://impulsemail.io/compare)
 - **Framework Guides:** [Node.js & Nodemailer](https://impulsemail.io/integrations/nodejs) · [Next.js & Vercel](https://impulsemail.io/integrations/nextjs) · [Cloudflare Workers](https://impulsemail.io/integrations/cloudflare-workers)
@@ -46,18 +46,20 @@ const mail = new ImpulseMail("imk_live_xxx", "https://mail.example.com");
 
 ## API
 
-- `mail.emails.send(params)` — `POST /v1/send`
-- `mail.emails.batch(messages, idempotencyKey?)` — `POST /v1/send/batch`
-- `mail.emails.get(messageUid)` — `GET /v1/messages/{messageUid}`
-- `mail.emails.cancel(messageUid)` — `DELETE /v1/messages/{messageUid}/schedule`
-- `mail.emails.resend(messageUid)` — `POST /v1/messages/{messageUid}/resend`
-- `mail.emails.listScheduled()` — `GET /v1/scheduled`
-- `mail.templates.list()` — `GET /v1/templates`
-- `mail.templates.get(slug)` — `GET /v1/templates/{slug}`
-- `mail.templates.save(slug, params)` — `POST /v1/templates`
-- `mail.templates.delete(slug)` — `DELETE /v1/templates/{slug}`
-- `mail.domains.list()` — `GET /v1/domains`
-- `mail.webhooks.verify(rawBody, timestamp, signature, secret, toleranceSeconds = 300)`
+- **Emails:** `emails.send(params)`, `emails.batch(messages, idempotencyKey?)`, `emails.get(messageUid)`, `emails.cancel(messageUid)`, `emails.resend(messageUid)`, `emails.listScheduled()`
+- **Templates:** `templates.list()`, `templates.get(slug)`, `templates.save(slug, params)`, `templates.delete(slug)`
+- **Domains & BIMI:** `domains.list()`, `domains.create(domain, listUnsubMode?)`, `domains.get(domain)`, `domains.update(domain, opts)`, `domains.delete(domain)`, `domains.verify(domain)`, `domains.audit(domain)`, `domains.bimiGet(domain)`, `domains.bimiDelete(domain)`
+- **Webhooks:** `webhooks.list()`, `webhooks.create(url, events?)`, `webhooks.get(id)`, `webhooks.update(id, opts)`, `webhooks.delete(id)`, `webhooks.test(id, eventType?)`, `webhooks.listDeliveries(id, limit?)`, `webhooks.replayDelivery(deliveryId)`, `webhooks.replayEvent(id, eventUid)`, `webhooks.verify(...)`, `webhooks.verifyHeaders(...)`, `webhooks.sign(...)`
+- **Events:** `events.list({ type?, domain?, recipient?, message_uid?, tag?, limit?, cursor? })`
+- **Suppressions:** `suppressions.list({ search?, limit?, cursor? })`, `suppressions.add(email, reason?)`, `suppressions.remove(email)`
+- **DMARC:** `dmarc.reports({ domain?, days?, limit? })`
+- **Settings:** `settings.getTracking()`, `settings.updateTracking({ track_opens?, track_clicks?, tracking_domain? })`
+- **Reports:** `reports.summary({ days?, domain? })`, `reports.charts({ days?, domain?, tag? })`
+- **Testing:** `testing.audit(domain)`
+- **Credentials:** `credentials.list()`, `credentials.create(opts)`, `credentials.revoke(id)`
+- **Inbound:** `inbound.list()`, `inbound.set(domain, webhookUrl, enabled?)`, `inbound.delete(domain)`
+- **Team:** `team.list()`, `team.invite(email, role, displayName?)`, `team.updateRole(id, role)`, `team.remove(id)`
+- **Health:** `mail.health()` (`GET /healthz`)
 
 ## Webhook verification
 
@@ -75,5 +77,5 @@ const ok = verifyWebhook(
 ## Tests
 
 ```bash
-node --test test/client.test.mjs
+npm test
 ```

@@ -1,7 +1,7 @@
 import { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders } from "./webhooks.js";
 export { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders };
 const DEFAULT_TIMEOUT_MS = 30_000;
-const SDK_USER_AGENT = "impulsemail-node/0.1.2";
+const SDK_USER_AGENT = "impulsemail-node/0.2.0";
 export class ImpulseMailError extends Error {
     status;
     code;
@@ -22,6 +22,56 @@ export class ImpulseMailError extends Error {
             this.retryAfter = Number.parseInt(ra.trim(), 10);
         }
     }
+}
+function safePathSegment(val, label = "id") {
+    const clean = String(val ?? "").trim();
+    if (!clean ||
+        clean.length > 254 ||
+        clean.includes("..") ||
+        clean.includes("/") ||
+        clean.includes("\\") ||
+        /[\x00-\x1f\x7f]/.test(clean)) {
+        throw new TypeError(`Invalid ${label}`);
+    }
+    return encodeURIComponent(clean);
+}
+function safeDomain(domain) {
+    const clean = String(domain ?? "").trim().replace(/\.+$/, "").toLowerCase();
+    if (!clean ||
+        clean.length > 253 ||
+        clean.includes("..") ||
+        clean.includes("/") ||
+        clean.includes("\\") ||
+        !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/.test(clean)) {
+        throw new TypeError("Invalid domain name");
+    }
+    return encodeURIComponent(clean);
+}
+function safeIntId(id, label = "id") {
+    if (typeof id === "number") {
+        if (!Number.isInteger(id) || id <= 0) {
+            throw new TypeError(`Invalid ${label}`);
+        }
+        return String(id);
+    }
+    const clean = String(id ?? "").trim();
+    if (!/^[1-9]\d*$/.test(clean)) {
+        throw new TypeError(`Invalid ${label}`);
+    }
+    return clean;
+}
+function buildQuery(params) {
+    if (!params) {
+        return "";
+    }
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== null && v !== "") {
+            qs.set(k, String(v));
+        }
+    }
+    const str = qs.toString();
+    return str ? `?${str}` : "";
 }
 function normalizeBaseUrl(rawUrl, allowInsecureHttp = false) {
     let clean = rawUrl.trim().replace(/\/+$/, "");
@@ -105,15 +155,15 @@ export class EmailsClient {
     }
     /** GET /v1/messages/{messageUid} */
     async get(messageUid) {
-        return this.#request("GET", `/v1/messages/${encodeURIComponent(messageUid)}`);
+        return this.#request("GET", `/v1/messages/${safePathSegment(messageUid, "message_uid")}`);
     }
     /** DELETE /v1/messages/{messageUid}/schedule */
     async cancel(messageUid) {
-        return this.#request("DELETE", `/v1/messages/${encodeURIComponent(messageUid)}/schedule`);
+        return this.#request("DELETE", `/v1/messages/${safePathSegment(messageUid, "message_uid")}/schedule`);
     }
     /** POST /v1/messages/{messageUid}/resend */
     async resend(messageUid) {
-        return this.#request("POST", `/v1/messages/${encodeURIComponent(messageUid)}/resend`);
+        return this.#request("POST", `/v1/messages/${safePathSegment(messageUid, "message_uid")}/resend`);
     }
     /** GET /v1/scheduled */
     async listScheduled() {
@@ -131,7 +181,7 @@ export class TemplatesClient {
     }
     /** GET /v1/templates/{slug} */
     async get(slug) {
-        return this.#request("GET", `/v1/templates/${encodeURIComponent(slug)}`);
+        return this.#request("GET", `/v1/templates/${safePathSegment(slug, "slug")}`);
     }
     /** POST /v1/templates (creates or updates the template identified by `slug`) */
     async save(slug, params) {
@@ -141,7 +191,7 @@ export class TemplatesClient {
     }
     /** DELETE /v1/templates/{slug} */
     async delete(slug) {
-        return this.#request("DELETE", `/v1/templates/${encodeURIComponent(slug)}`);
+        return this.#request("DELETE", `/v1/templates/${safePathSegment(slug, "slug")}`);
     }
 }
 export class DomainsClient {
@@ -152,6 +202,219 @@ export class DomainsClient {
     /** GET /v1/domains */
     async list() {
         return this.#request("GET", "/v1/domains");
+    }
+    /** POST /v1/domains */
+    async create(domain, listUnsubMode) {
+        const clean = decodeURIComponent(safeDomain(domain));
+        const body = { domain: clean };
+        if (listUnsubMode !== undefined) {
+            body.list_unsub_mode = listUnsubMode;
+        }
+        return this.#request("POST", "/v1/domains", { body });
+    }
+    /** GET /v1/domains/{domain} */
+    async get(domain) {
+        return this.#request("GET", `/v1/domains/${safeDomain(domain)}`);
+    }
+    /** PATCH /v1/domains/{domain} */
+    async update(domain, opts) {
+        const body = {};
+        if (opts.list_unsub_mode !== undefined)
+            body.list_unsub_mode = opts.list_unsub_mode;
+        if (opts.is_default !== undefined)
+            body.is_default = opts.is_default;
+        return this.#request("PATCH", `/v1/domains/${safeDomain(domain)}`, { body });
+    }
+    /** DELETE /v1/domains/{domain} */
+    async delete(domain) {
+        return this.#request("DELETE", `/v1/domains/${safeDomain(domain)}`);
+    }
+    /** POST /v1/domains/{domain}/verify */
+    async verify(domain) {
+        return this.#request("POST", `/v1/domains/${safeDomain(domain)}/verify`, { body: {} });
+    }
+    /** GET /v1/domains/{domain}/audit */
+    async audit(domain) {
+        return this.#request("GET", `/v1/domains/${safeDomain(domain)}/audit`);
+    }
+    /** GET /v1/domains/{domain}/bimi */
+    async bimiGet(domain) {
+        return this.#request("GET", `/v1/domains/${safeDomain(domain)}/bimi`);
+    }
+    /** DELETE /v1/domains/{domain}/bimi */
+    async bimiDelete(domain) {
+        return this.#request("DELETE", `/v1/domains/${safeDomain(domain)}/bimi`);
+    }
+}
+export class EventsClient {
+    #request;
+    constructor(request) {
+        this.#request = request;
+    }
+    /** GET /v1/events */
+    async list(params) {
+        const qs = buildQuery(params);
+        return this.#request("GET", `/v1/events${qs}`);
+    }
+}
+export class SuppressionsClient {
+    #request;
+    constructor(request) {
+        this.#request = request;
+    }
+    /** GET /v1/suppressions */
+    async list(params) {
+        const qs = buildQuery(params);
+        return this.#request("GET", `/v1/suppressions${qs}`);
+    }
+    /** POST /v1/suppressions */
+    async add(email, reason = "manual") {
+        const clean = String(email ?? "").trim();
+        if (!clean) {
+            throw new TypeError("Invalid email");
+        }
+        return this.#request("POST", "/v1/suppressions", {
+            body: { email: clean, reason: reason || "manual" },
+        });
+    }
+    /** DELETE /v1/suppressions/{email} */
+    async remove(email) {
+        return this.#request("DELETE", `/v1/suppressions/${safePathSegment(email, "email")}`);
+    }
+}
+export class DmarcClient {
+    #request;
+    constructor(request) {
+        this.#request = request;
+    }
+    /** GET /v1/dmarc/reports */
+    async reports(params) {
+        const qs = buildQuery(params);
+        return this.#request("GET", `/v1/dmarc/reports${qs}`);
+    }
+}
+export class SettingsClient {
+    #request;
+    constructor(request) {
+        this.#request = request;
+    }
+    /** GET /v1/settings/tracking */
+    async getTracking() {
+        return this.#request("GET", "/v1/settings/tracking");
+    }
+    /** PATCH /v1/settings/tracking */
+    async updateTracking(opts) {
+        const body = {};
+        if (opts.track_opens !== undefined)
+            body.track_opens = opts.track_opens;
+        if (opts.track_clicks !== undefined)
+            body.track_clicks = opts.track_clicks;
+        if (opts.tracking_domain !== undefined)
+            body.tracking_domain = opts.tracking_domain;
+        return this.#request("PATCH", "/v1/settings/tracking", { body });
+    }
+}
+export class ReportsClient {
+    #request;
+    constructor(request) {
+        this.#request = request;
+    }
+    /** GET /v1/reports/summary */
+    async summary(params) {
+        const qs = buildQuery(params);
+        return this.#request("GET", `/v1/reports/summary${qs}`);
+    }
+    /** GET /v1/reports/charts */
+    async charts(params) {
+        const qs = buildQuery(params);
+        return this.#request("GET", `/v1/reports/charts${qs}`);
+    }
+}
+export class TestingClient {
+    #request;
+    constructor(request) {
+        this.#request = request;
+    }
+    /** POST /v1/testing/audit */
+    async audit(domain) {
+        const clean = decodeURIComponent(safeDomain(domain));
+        return this.#request("POST", "/v1/testing/audit", {
+            body: { domain: clean },
+        });
+    }
+}
+export class CredentialsClient {
+    #request;
+    constructor(request) {
+        this.#request = request;
+    }
+    /** GET /v1/credentials */
+    async list() {
+        return this.#request("GET", "/v1/credentials");
+    }
+    /** POST /v1/credentials */
+    async create(opts) {
+        const body = {};
+        for (const [k, v] of Object.entries(opts ?? {})) {
+            if (v !== undefined) {
+                body[k] = v;
+            }
+        }
+        return this.#request("POST", "/v1/credentials", { body });
+    }
+    /** DELETE /v1/credentials/{id} */
+    async revoke(id) {
+        return this.#request("DELETE", `/v1/credentials/${safeIntId(id, "credential id")}`);
+    }
+}
+export class InboundClient {
+    #request;
+    constructor(request) {
+        this.#request = request;
+    }
+    /** GET /v1/inbound */
+    async list() {
+        return this.#request("GET", "/v1/inbound");
+    }
+    /** PUT /v1/inbound/{domain} */
+    async set(domain, webhookUrl, enabled) {
+        const body = { webhook_url: webhookUrl };
+        if (enabled !== undefined) {
+            body.enabled = enabled;
+        }
+        return this.#request("PUT", `/v1/inbound/${safeDomain(domain)}`, { body });
+    }
+    /** DELETE /v1/inbound/{domain} */
+    async delete(domain) {
+        return this.#request("DELETE", `/v1/inbound/${safeDomain(domain)}`);
+    }
+}
+export class TeamClient {
+    #request;
+    constructor(request) {
+        this.#request = request;
+    }
+    /** GET /v1/team */
+    async list() {
+        return this.#request("GET", "/v1/team");
+    }
+    /** POST /v1/team */
+    async invite(email, role, displayName) {
+        const body = { email, role };
+        if (displayName !== undefined && displayName !== "") {
+            body.display_name = displayName;
+        }
+        return this.#request("POST", "/v1/team", { body });
+    }
+    /** PATCH /v1/team/{id} */
+    async updateRole(id, role) {
+        return this.#request("PATCH", `/v1/team/${safeIntId(id, "team member id")}`, {
+            body: { role },
+        });
+    }
+    /** DELETE /v1/team/{id} */
+    async remove(id) {
+        return this.#request("DELETE", `/v1/team/${safeIntId(id, "team member id")}`);
     }
 }
 export class ImpulseMail {
@@ -164,6 +427,15 @@ export class ImpulseMail {
     templates;
     domains;
     webhooks;
+    events;
+    suppressions;
+    dmarc;
+    settings;
+    reports;
+    testing;
+    credentials;
+    inbound;
+    team;
     constructor(apiKeyOrOptions = {}, baseUrlArg, extraOptions) {
         const opts = typeof apiKeyOrOptions === "string"
             ? { ...(extraOptions ?? {}), apiKey: apiKeyOrOptions, baseUrl: baseUrlArg }
@@ -185,7 +457,20 @@ export class ImpulseMail {
         this.emails = new EmailsClient(req);
         this.templates = new TemplatesClient(req);
         this.domains = new DomainsClient(req);
-        this.webhooks = new WebhooksClient();
+        this.webhooks = new WebhooksClient(req);
+        this.events = new EventsClient(req);
+        this.suppressions = new SuppressionsClient(req);
+        this.dmarc = new DmarcClient(req);
+        this.settings = new SettingsClient(req);
+        this.reports = new ReportsClient(req);
+        this.testing = new TestingClient(req);
+        this.credentials = new CredentialsClient(req);
+        this.inbound = new InboundClient(req);
+        this.team = new TeamClient(req);
+    }
+    /** GET /healthz */
+    async health() {
+        return this.#request("GET", "/healthz");
     }
     async #request(method, path, options = {}) {
         const url = `${this.#baseUrl}${path}`;

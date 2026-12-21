@@ -1,8 +1,37 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { WebhookVerifyOptions } from "./types.js";
+import type {
+  Webhook,
+  WebhookDeleteResponse,
+  WebhookDeliveryListResponse,
+  WebhookListResponse,
+  WebhookReplayResponse,
+  WebhookTestResponse,
+  WebhookUpdateParams,
+  WebhookVerifyOptions,
+} from "./types.js";
 
 const DEFAULT_TOLERANCE_SECONDS = 300;
 const SIGNATURE_PREFIX = "sha256=";
+
+export type WebhookRequestFn = <T>(
+  method: string,
+  path: string,
+  options?: { body?: unknown; headers?: Record<string, string> },
+) => Promise<T>;
+
+function safeIntId(id: number | string, label = "id"): string {
+  if (typeof id === "number") {
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new TypeError(`Invalid ${label}`);
+    }
+    return String(id);
+  }
+  const clean = String(id ?? "").trim();
+  if (!/^[1-9]\d*$/.test(clean)) {
+    throw new TypeError(`Invalid ${label}`);
+  }
+  return clean;
+}
 
 function toRawBuffer(rawBody: string | Buffer | Uint8Array): Buffer {
   if (Buffer.isBuffer(rawBody)) {
@@ -128,6 +157,82 @@ export function verifyWebhookHeaders(
 }
 
 export class WebhooksClient {
+  readonly #request?: WebhookRequestFn;
+
+  constructor(request?: WebhookRequestFn) {
+    this.#request = request;
+  }
+
+  #req(): WebhookRequestFn {
+    if (!this.#request) {
+      throw new Error("WebhooksClient API methods require an ImpulseMail client instance");
+    }
+    return this.#request;
+  }
+
+  /** GET /v1/webhooks */
+  async list(): Promise<WebhookListResponse> {
+    return this.#req()<WebhookListResponse>("GET", "/v1/webhooks");
+  }
+
+  /** POST /v1/webhooks */
+  async create(url: string, events?: string[]): Promise<Webhook> {
+    const body: Record<string, unknown> = { url };
+    if (events !== undefined) {
+      body.events = events;
+    }
+    return this.#req()<Webhook>("POST", "/v1/webhooks", { body });
+  }
+
+  /** GET /v1/webhooks/{id} */
+  async get(id: number | string): Promise<Webhook> {
+    return this.#req()<Webhook>("GET", `/v1/webhooks/${safeIntId(id, "webhook id")}`);
+  }
+
+  /** PATCH /v1/webhooks/{id} */
+  async update(id: number | string, opts: WebhookUpdateParams): Promise<Webhook> {
+    const body: Record<string, unknown> = {};
+    if (opts.url !== undefined) body.url = opts.url;
+    if (opts.events !== undefined) body.events = opts.events;
+    return this.#req()<Webhook>("PATCH", `/v1/webhooks/${safeIntId(id, "webhook id")}`, { body });
+  }
+
+  /** DELETE /v1/webhooks/{id} */
+  async delete(id: number | string): Promise<WebhookDeleteResponse> {
+    return this.#req()<WebhookDeleteResponse>("DELETE", `/v1/webhooks/${safeIntId(id, "webhook id")}`);
+  }
+
+  /** POST /v1/webhooks/{id}/test */
+  async test(id: number | string, eventType?: string): Promise<WebhookTestResponse> {
+    const body = eventType !== undefined && eventType !== "" ? { event_type: eventType } : {};
+    return this.#req()<WebhookTestResponse>("POST", `/v1/webhooks/${safeIntId(id, "webhook id")}/test`, { body });
+  }
+
+  /** GET /v1/webhooks/{id}/deliveries */
+  async listDeliveries(id: number | string, limit?: number): Promise<WebhookDeliveryListResponse> {
+    const seg = safeIntId(id, "webhook id");
+    const qs = limit !== undefined ? `?limit=${encodeURIComponent(String(limit))}` : "";
+    return this.#req()<WebhookDeliveryListResponse>("GET", `/v1/webhooks/${seg}/deliveries${qs}`);
+  }
+
+  /** POST /v1/webhooks/deliveries/{deliveryId}/replay */
+  async replayDelivery(deliveryId: number | string): Promise<WebhookReplayResponse> {
+    const seg = safeIntId(deliveryId, "delivery id");
+    return this.#req()<WebhookReplayResponse>("POST", `/v1/webhooks/deliveries/${seg}/replay`, { body: {} });
+  }
+
+  /** POST /v1/webhooks/{id}/replay-event */
+  async replayEvent(id: number | string, eventUid: string): Promise<WebhookReplayResponse> {
+    const seg = safeIntId(id, "webhook id");
+    const cleanUid = String(eventUid ?? "").trim();
+    if (!cleanUid) {
+      throw new TypeError("Invalid event_uid");
+    }
+    return this.#req()<WebhookReplayResponse>("POST", `/v1/webhooks/${seg}/replay-event`, {
+      body: { event_uid: cleanUid },
+    });
+  }
+
   verify(
     rawBody: string | Buffer | Uint8Array,
     timestamp: string | number,
