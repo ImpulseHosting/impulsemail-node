@@ -55,7 +55,7 @@ export type * from "./types.js";
 export { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders };
 
 const DEFAULT_TIMEOUT_MS = 30_000;
-const SDK_USER_AGENT = "impulsemail-node/0.2.0";
+const SDK_USER_AGENT = "impulsemail-node/0.3.0";
 
 export class ImpulseMailError extends Error {
   readonly status: number;
@@ -295,6 +295,81 @@ export class TemplatesClient {
   async delete(slug: string): Promise<TemplateDeleteResponse> {
     return this.#request<TemplateDeleteResponse>("DELETE", `/v1/templates/${safePathSegment(slug, "slug")}`);
   }
+
+  /** POST /v1/templates/compile (Visual Blocks, MJML, or Master Layout composition) */
+  async compile(params: {
+    blocks?: Array<Record<string, unknown>>;
+    mjml?: string;
+    html?: string;
+    text?: string;
+    layout_slug?: string;
+    accent_color?: string;
+  }): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("POST", "/v1/templates/compile", { body: params });
+  }
+
+  /** GET /v1/layouts */
+  async listLayouts(): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("GET", "/v1/layouts");
+  }
+
+  /** POST /v1/layouts */
+  async saveLayout(params: {
+    slug: string;
+    name?: string;
+    description?: string;
+    html: string;
+    text?: string;
+    is_default?: boolean;
+  }): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("POST", "/v1/layouts", { body: params });
+  }
+
+  /** GET /v1/layouts/{slug} */
+  async getLayout(slug: string): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("GET", `/v1/layouts/${safePathSegment(slug, "slug")}`);
+  }
+
+  /** DELETE /v1/layouts/{slug} */
+  async deleteLayout(slug: string): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("DELETE", `/v1/layouts/${safePathSegment(slug, "slug")}`);
+  }
+
+  /** GET /v1/topics */
+  async listTopics(): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("GET", "/v1/topics");
+  }
+
+  /** POST /v1/topics */
+  async saveTopic(params: {
+    slug: string;
+    name: string;
+    description?: string;
+    default_opt_in?: boolean;
+    sort_order?: number;
+  }): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("POST", "/v1/topics", { body: params });
+  }
+
+  /** DELETE /v1/topics/{slug} */
+  async deleteTopic(slug: string): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("DELETE", `/v1/topics/${safePathSegment(slug, "slug")}`);
+  }
+
+  /** GET /v1/preferences/{email} */
+  async getPreferences(email: string): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("GET", `/v1/preferences/${encodeURIComponent(email.trim())}`);
+  }
+
+  /** PUT /v1/preferences/{email} */
+  async updatePreferences(
+    email: string,
+    topics: Record<string, "subscribed" | "unsubscribed" | boolean>,
+  ): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("PUT", `/v1/preferences/${encodeURIComponent(email.trim())}`, {
+      body: { topics },
+    });
+  }
 }
 
 export class DomainsClient {
@@ -355,6 +430,21 @@ export class DomainsClient {
   /** DELETE /v1/domains/{domain}/bimi */
   async bimiDelete(domain: string): Promise<BimiDeleteResponse> {
     return this.#request<BimiDeleteResponse>("DELETE", `/v1/domains/${safeDomain(domain)}/bimi`);
+  }
+
+  /** GET /v1/domains/{domain}/mtasts */
+  async mtastsGet(domain: string): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("GET", `/v1/domains/${safeDomain(domain)}/mtasts`);
+  }
+
+  /** PUT /v1/domains/{domain}/mtasts */
+  async mtastsSet(domain: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("PUT", `/v1/domains/${safeDomain(domain)}/mtasts`, { body });
+  }
+
+  /** DELETE /v1/domains/{domain}/mtasts */
+  async mtastsDelete(domain: string): Promise<{ domain: string; deleted: boolean }> {
+    return this.#request<{ domain: string; deleted: boolean }>("DELETE", `/v1/domains/${safeDomain(domain)}/mtasts`);
   }
 }
 
@@ -417,6 +507,36 @@ export class DmarcClient {
     const qs = buildQuery(params as Record<string, string | number | boolean | undefined | null> | undefined);
     return this.#request<DmarcReportsResponse>("GET", `/v1/dmarc/reports${qs}`);
   }
+
+  /** GET /v1/shield/summary */
+  async shieldSummary(domain?: string): Promise<Record<string, unknown>> {
+    const qs = buildQuery(domain ? { domain } : undefined);
+    return this.#request<Record<string, unknown>>("GET", `/v1/shield/summary${qs}`);
+  }
+
+  /** GET /v1/tlsrpt/reports */
+  async tlsrptReports(params?: { domain?: string; limit?: number }): Promise<Record<string, unknown>> {
+    const qs = buildQuery(params as Record<string, string | number | boolean | undefined | null> | undefined);
+    return this.#request<Record<string, unknown>>("GET", `/v1/tlsrpt/reports${qs}`);
+  }
+
+  /** GET /v1/deliverability/advisor */
+  async deliverabilityAdvisor(params?: { domain?: string; days?: number }): Promise<Record<string, unknown>> {
+    const qs = buildQuery(params as Record<string, string | number | boolean | undefined | null> | undefined);
+    return this.#request<Record<string, unknown>>("GET", `/v1/deliverability/advisor${qs}`);
+  }
+
+  /** GET /v1/reputation/postmaster */
+  async postmasterStats(params?: { domain?: string; days?: number }): Promise<Record<string, unknown>> {
+    const qs = buildQuery(params as Record<string, string | number | boolean | undefined | null> | undefined);
+    return this.#request<Record<string, unknown>>("GET", `/v1/reputation/postmaster${qs}`);
+  }
+
+  /** GET /v1/reputation/snds */
+  async sndsStats(params?: { days?: number }): Promise<Record<string, unknown>> {
+    const qs = buildQuery(params as Record<string, string | number | boolean | undefined | null> | undefined);
+    return this.#request<Record<string, unknown>>("GET", `/v1/reputation/snds${qs}`);
+  }
 }
 
 export class SettingsClient {
@@ -474,6 +594,54 @@ export class TestingClient {
     return this.#request<TestingAuditResponse>("POST", "/v1/testing/audit", {
       body: { domain: clean },
     });
+  }
+
+  /** POST /v1/validate */
+  async validateEmail(
+    email: string,
+    opts?: { check_mx?: boolean; check_suppression?: boolean },
+  ): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("POST", "/v1/validate", {
+      body: { email, ...(opts ?? {}) },
+    });
+  }
+
+  /** POST /v1/validate/batch */
+  async validateEmailBatch(
+    emails: string[],
+    opts?: { check_mx?: boolean; check_suppression?: boolean },
+  ): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("POST", "/v1/validate/batch", {
+      body: { emails, ...(opts ?? {}) },
+    });
+  }
+
+  /** POST /v1/tests/placement */
+  async runPlacementTest(params: {
+    from?: string;
+    reply_to?: string;
+    subject?: string;
+    html?: string;
+    text?: string;
+    headers?: Record<string, string>;
+    mode?: "content_only" | "seed_live";
+  }): Promise<Record<string, unknown>> {
+    return this.#request<Record<string, unknown>>("POST", "/v1/tests/placement", {
+      body: params,
+    });
+  }
+
+  /** GET /v1/tests/placement */
+  async listPlacementTests(params?: { limit?: number }): Promise<Record<string, unknown>> {
+    const qs = buildQuery(params as Record<string, string | number | boolean | undefined | null> | undefined);
+    return this.#request<Record<string, unknown>>("GET", `/v1/tests/placement${qs}`);
+  }
+
+  /** GET /v1/tests/placement/{id} */
+  async getPlacementTest(testId: string, params?: { poll?: boolean }): Promise<Record<string, unknown>> {
+    const seg = safePathSegment(testId, "testId");
+    const qs = buildQuery(params as Record<string, string | number | boolean | undefined | null> | undefined);
+    return this.#request<Record<string, unknown>>("GET", `/v1/tests/placement/${seg}${qs}`);
   }
 }
 

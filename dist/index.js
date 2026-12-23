@@ -1,7 +1,7 @@
 import { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders } from "./webhooks.js";
 export { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders };
 const DEFAULT_TIMEOUT_MS = 30_000;
-const SDK_USER_AGENT = "impulsemail-node/0.2.0";
+const SDK_USER_AGENT = "impulsemail-node/0.3.0";
 export class ImpulseMailError extends Error {
     status;
     code;
@@ -193,6 +193,48 @@ export class TemplatesClient {
     async delete(slug) {
         return this.#request("DELETE", `/v1/templates/${safePathSegment(slug, "slug")}`);
     }
+    /** POST /v1/templates/compile (Visual Blocks, MJML, or Master Layout composition) */
+    async compile(params) {
+        return this.#request("POST", "/v1/templates/compile", { body: params });
+    }
+    /** GET /v1/layouts */
+    async listLayouts() {
+        return this.#request("GET", "/v1/layouts");
+    }
+    /** POST /v1/layouts */
+    async saveLayout(params) {
+        return this.#request("POST", "/v1/layouts", { body: params });
+    }
+    /** GET /v1/layouts/{slug} */
+    async getLayout(slug) {
+        return this.#request("GET", `/v1/layouts/${safePathSegment(slug, "slug")}`);
+    }
+    /** DELETE /v1/layouts/{slug} */
+    async deleteLayout(slug) {
+        return this.#request("DELETE", `/v1/layouts/${safePathSegment(slug, "slug")}`);
+    }
+    /** GET /v1/topics */
+    async listTopics() {
+        return this.#request("GET", "/v1/topics");
+    }
+    /** POST /v1/topics */
+    async saveTopic(params) {
+        return this.#request("POST", "/v1/topics", { body: params });
+    }
+    /** DELETE /v1/topics/{slug} */
+    async deleteTopic(slug) {
+        return this.#request("DELETE", `/v1/topics/${safePathSegment(slug, "slug")}`);
+    }
+    /** GET /v1/preferences/{email} */
+    async getPreferences(email) {
+        return this.#request("GET", `/v1/preferences/${encodeURIComponent(email.trim())}`);
+    }
+    /** PUT /v1/preferences/{email} */
+    async updatePreferences(email, topics) {
+        return this.#request("PUT", `/v1/preferences/${encodeURIComponent(email.trim())}`, {
+            body: { topics },
+        });
+    }
 }
 export class DomainsClient {
     #request;
@@ -245,6 +287,18 @@ export class DomainsClient {
     async bimiDelete(domain) {
         return this.#request("DELETE", `/v1/domains/${safeDomain(domain)}/bimi`);
     }
+    /** GET /v1/domains/{domain}/mtasts */
+    async mtastsGet(domain) {
+        return this.#request("GET", `/v1/domains/${safeDomain(domain)}/mtasts`);
+    }
+    /** PUT /v1/domains/{domain}/mtasts */
+    async mtastsSet(domain, body) {
+        return this.#request("PUT", `/v1/domains/${safeDomain(domain)}/mtasts`, { body });
+    }
+    /** DELETE /v1/domains/{domain}/mtasts */
+    async mtastsDelete(domain) {
+        return this.#request("DELETE", `/v1/domains/${safeDomain(domain)}/mtasts`);
+    }
 }
 export class EventsClient {
     #request;
@@ -291,6 +345,31 @@ export class DmarcClient {
     async reports(params) {
         const qs = buildQuery(params);
         return this.#request("GET", `/v1/dmarc/reports${qs}`);
+    }
+    /** GET /v1/shield/summary */
+    async shieldSummary(domain) {
+        const qs = buildQuery(domain ? { domain } : undefined);
+        return this.#request("GET", `/v1/shield/summary${qs}`);
+    }
+    /** GET /v1/tlsrpt/reports */
+    async tlsrptReports(params) {
+        const qs = buildQuery(params);
+        return this.#request("GET", `/v1/tlsrpt/reports${qs}`);
+    }
+    /** GET /v1/deliverability/advisor */
+    async deliverabilityAdvisor(params) {
+        const qs = buildQuery(params);
+        return this.#request("GET", `/v1/deliverability/advisor${qs}`);
+    }
+    /** GET /v1/reputation/postmaster */
+    async postmasterStats(params) {
+        const qs = buildQuery(params);
+        return this.#request("GET", `/v1/reputation/postmaster${qs}`);
+    }
+    /** GET /v1/reputation/snds */
+    async sndsStats(params) {
+        const qs = buildQuery(params);
+        return this.#request("GET", `/v1/reputation/snds${qs}`);
     }
 }
 export class SettingsClient {
@@ -341,6 +420,35 @@ export class TestingClient {
         return this.#request("POST", "/v1/testing/audit", {
             body: { domain: clean },
         });
+    }
+    /** POST /v1/validate */
+    async validateEmail(email, opts) {
+        return this.#request("POST", "/v1/validate", {
+            body: { email, ...(opts ?? {}) },
+        });
+    }
+    /** POST /v1/validate/batch */
+    async validateEmailBatch(emails, opts) {
+        return this.#request("POST", "/v1/validate/batch", {
+            body: { emails, ...(opts ?? {}) },
+        });
+    }
+    /** POST /v1/tests/placement */
+    async runPlacementTest(params) {
+        return this.#request("POST", "/v1/tests/placement", {
+            body: params,
+        });
+    }
+    /** GET /v1/tests/placement */
+    async listPlacementTests(params) {
+        const qs = buildQuery(params);
+        return this.#request("GET", `/v1/tests/placement${qs}`);
+    }
+    /** GET /v1/tests/placement/{id} */
+    async getPlacementTest(testId, params) {
+        const seg = safePathSegment(testId, "testId");
+        const qs = buildQuery(params);
+        return this.#request("GET", `/v1/tests/placement/${seg}${qs}`);
     }
 }
 export class CredentialsClient {
