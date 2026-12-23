@@ -50,12 +50,18 @@ import type {
   UpdateTrackingSettingsParams,
 } from "./types.js";
 import { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders } from "./webhooks.js";
+import {
+  buildNodemailerTransport,
+  type CreateNodemailerTransportOptions,
+  type ImpulseMailNodemailerTransport,
+} from "./nodemailer.js";
 
 export type * from "./types.js";
+export type * from "./nodemailer.js";
 export { WebhooksClient, signWebhook, verifyWebhook, verifyWebhookHeaders };
 
 const DEFAULT_TIMEOUT_MS = 30_000;
-const SDK_USER_AGENT = "impulsemail-node/0.3.0";
+const SDK_USER_AGENT = "impulsemail-node/0.3.1";
 
 export class ImpulseMailError extends Error {
   readonly status: number;
@@ -887,6 +893,19 @@ export class ImpulseMail {
 
     return parsed as T;
   }
+}
+
+/**
+ * Create a zero-dependency Nodemailer custom transport backed by ImpulseMail HTTPS API (`POST /v1/send`).
+ */
+export function createNodemailerTransport(
+  options: CreateNodemailerTransportOptions = {},
+): ImpulseMailNodemailerTransport {
+  const client = options.client ?? new ImpulseMail(options);
+  return buildNodemailerTransport(client, {
+    defaultStream: options.defaultStream,
+    defaultListUnsubscribe: options.defaultListUnsubscribe,
+  });
 }
 
 export { ImpulseMail as ImpulseMailClient };

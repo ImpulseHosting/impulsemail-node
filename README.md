@@ -79,3 +79,21 @@ const ok = verifyWebhook(
 ```bash
 npm test
 ```
+
+
+## Nodemailer HTTP Transport
+
+Swap existing Nodemailer apps from SMTP to the ImpulseMail HTTPS API in two lines:
+
+```ts
+import nodemailer from "nodemailer";
+import { createNodemailerTransport } from "@impulsemail/sdk";
+
+const transporter = nodemailer.createTransport(
+  createNodemailerTransport({
+    apiKey: process.env.IMPULSEMAIL_API_KEY,
+    defaultStream: "transactional",
+    defaultListUnsubscribe: false,
+  }),
+);
+```

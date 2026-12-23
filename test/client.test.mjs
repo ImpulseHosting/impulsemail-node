@@ -530,7 +530,7 @@ describe("@impulsemail/sdk", () => {
     assert.equal(verifyWebhook(rawBody, now, sig, secret, { toleranceSeconds: 0, nowSeconds: now }), false);
   });
 
-  it("refuses HTTP redirects and sends SDK v0.3.0 User-Agent", async () => {
+  it("refuses HTTP redirects and sends SDK v0.3.1 User-Agent", async () => {
     let capturedInit = null;
     const mockClient = new ImpulseMail({
       apiKey: "imk_test",
@@ -545,7 +545,7 @@ describe("@impulsemail/sdk", () => {
     });
     await mockClient.domains.list();
     assert.equal(capturedInit.redirect, "error");
-    assert.equal(capturedInit.headers["User-Agent"], "impulsemail-node/0.3.0");
+    assert.equal(capturedInit.headers["User-Agent"], "impulsemail-node/0.3.1");
 
     const client = new ImpulseMail("imk_test", baseUrl);
     nextResponse = {

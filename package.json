@@ -1,7 +1,7 @@
 {
   "name": "@impulsemail/sdk",
-  "version": "0.3.0",
-  "description": "Official zero-dependency TypeScript/Node.js SDK for the full ImpulseMail v1 HTTP API and signed webhooks.",
+  "version": "0.3.1",
+  "description": "Official zero-dependency TypeScript/Node.js SDK and Nodemailer HTTP transport for the full ImpulseMail v1 HTTP API and signed webhooks.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
